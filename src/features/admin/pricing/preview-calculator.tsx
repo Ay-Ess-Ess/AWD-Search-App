@@ -1,14 +1,14 @@
 "use client";
 
 /**
- * The "Preview calculator" card: type an option and see, as you type, the
- * cash price it would get and the rule that produced it. Nothing is saved.
+ * The "Preview calculator" card, as in the design: pick an airline and a
+ * cabin, type an award label, miles and taxes, and see the cash price in the
+ * lime box as you type, with the rule that produced it. Nothing is saved.
  */
 import { useState } from "react";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
+import { ChipGroup } from "@/components/ui/chip-group";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
 import { CABINS, type Airline, type PriceRule } from "@/core/types";
 import type { ValidationMessageKey } from "@/core/validation";
 import { useT } from "@/i18n";
@@ -27,6 +27,7 @@ export function PreviewCalculator({
   now: Date;
 }) {
   const t = useT();
+  const texts = t.adminPricing.preview;
   const [values, setValues] = useState<PreviewValues>(() => initialPreviewValues(airlines));
 
   const result = computePreview(values, rules, now);
@@ -51,98 +52,75 @@ export function PreviewCalculator({
   }
 
   return (
-    <Card>
-      <CardHeader
-        title={t.adminPricing.preview.heading}
-        description={t.adminPricing.preview.description}
+    <section className="grid min-w-0 flex-[1.2_1_360px] gap-3 rounded-lg border border-border bg-surface p-4">
+      <h2 className="section-title">{texts.heading}</h2>
+
+      <ChipGroup
+        label={texts.airline}
+        size="sm"
+        value={values.airlineId}
+        onValueChange={(airlineId) => changeValues({ airlineId })}
+        options={airlines.map((airline) => ({ value: airline.id, label: airline.name }))}
       />
-      <CardBody className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-          <Field label={t.adminPricing.preview.airline}>
-            {(control) => (
-              <Select
-                {...control}
-                value={values.airlineId}
-                onValueChange={(airlineId) => changeValues({ airlineId })}
-                options={airlines.map((airline) => ({ value: airline.id, label: airline.name }))}
-              />
-            )}
-          </Field>
+      <ChipGroup
+        label={texts.cabin}
+        size="sm"
+        value={values.cabin}
+        onValueChange={chooseCabin}
+        options={CABINS.map((cabin) => ({ value: cabin, label: t.common.cabins[cabin] }))}
+      />
 
-          <Field label={t.adminPricing.preview.cabin}>
-            {(control) => (
-              <Select
-                {...control}
-                value={values.cabin}
-                onValueChange={chooseCabin}
-                options={CABINS.map((cabin) => ({ value: cabin, label: t.common.cabins[cabin] }))}
-              />
-            )}
-          </Field>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2">
+        <Field label={texts.awardLabel}>
+          {(control) => (
+            <Input
+              {...control}
+              autoComplete="off"
+              placeholder={texts.awardLabelPlaceholder}
+              value={values.awardLabel}
+              onChange={(event) => changeValues({ awardLabel: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field label={texts.miles} error={errorFor(values.milesText, errors.miles)}>
+          {(control) => (
+            <Input
+              {...control}
+              inputMode="numeric"
+              autoComplete="off"
+              className="font-mono font-bold"
+              value={values.milesText}
+              onChange={(event) => changeValues({ milesText: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field label={texts.taxes} error={errorFor(values.taxesText, errors.taxes)}>
+          {(control) => (
+            <Input
+              {...control}
+              inputMode="decimal"
+              autoComplete="off"
+              className="font-mono font-bold"
+              value={values.taxesText}
+              onChange={(event) => changeValues({ taxesText: event.target.value })}
+            />
+          )}
+        </Field>
+        <Field label={texts.passengers} error={errorFor(values.passengersText, errors.passengers)}>
+          {(control) => (
+            <Input
+              {...control}
+              inputMode="numeric"
+              autoComplete="off"
+              className="font-mono font-bold"
+              value={values.passengersText}
+              onChange={(event) => changeValues({ passengersText: event.target.value })}
+            />
+          )}
+        </Field>
+      </div>
 
-          <Field label={t.adminPricing.preview.awardLabel}>
-            {(control) => (
-              <Input
-                {...control}
-                autoComplete="off"
-                placeholder={t.adminPricing.preview.awardLabelPlaceholder}
-                value={values.awardLabel}
-                onChange={(event) => changeValues({ awardLabel: event.target.value })}
-              />
-            )}
-          </Field>
-
-          <Field
-            label={t.adminPricing.preview.miles}
-            error={errorFor(values.milesText, errors.miles)}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                inputMode="numeric"
-                autoComplete="off"
-                className="text-right tabular-nums"
-                value={values.milesText}
-                onChange={(event) => changeValues({ milesText: event.target.value })}
-              />
-            )}
-          </Field>
-
-          <Field
-            label={t.adminPricing.preview.taxes}
-            error={errorFor(values.taxesText, errors.taxes)}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                inputMode="decimal"
-                autoComplete="off"
-                className="text-right tabular-nums"
-                value={values.taxesText}
-                onChange={(event) => changeValues({ taxesText: event.target.value })}
-              />
-            )}
-          </Field>
-
-          <Field
-            label={t.adminPricing.preview.passengers}
-            error={errorFor(values.passengersText, errors.passengers)}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                inputMode="numeric"
-                autoComplete="off"
-                className="text-right tabular-nums"
-                value={values.passengersText}
-                onChange={(event) => changeValues({ passengersText: event.target.value })}
-              />
-            )}
-          </Field>
-        </div>
-
-        <PreviewResultView result={result} airlines={airlines} />
-      </CardBody>
-    </Card>
+      <PreviewResultView result={result} airlines={airlines} />
+    </section>
   );
 }

@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * The answer of the preview calculator: the cash price, the rule that was
- * used and the calculation, or a sentence that says why there is no price.
+ * The answer of the preview calculator, as in the design: the lime box with
+ * the cash price in large digits and the calculation under it, then the rule
+ * that was applied. When there is no price, the box says why.
  */
-import type { ReactNode } from "react";
-import { formatRate, type CashPrice } from "@/core/pricing";
+import { formatMoney } from "@/core/format";
+import { formatRate } from "@/core/pricing";
 import type { Airline, PriceRule } from "@/core/types";
-import { CashPriceTag } from "@/features/shared/cash-price";
 import { fill, useT, type Messages } from "@/i18n";
 import type { PreviewResult } from "./preview-price";
 import { airlineNameOf, ruleName } from "./rule-words";
@@ -20,47 +20,6 @@ function ruleUsedText(t: Messages, airlines: readonly Airline[], rule: PriceRule
   });
 }
 
-function ResultItem({ term, children }: { term: string; children: ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium text-fg-muted">{term}</dt>
-      <dd className="mt-0.5 text-base break-words text-fg">{children}</dd>
-    </div>
-  );
-}
-
-/** The cash price, the rule behind it and the calculation, side by side. */
-function PriceDetails({ price, airlines }: { price: CashPrice; airlines: readonly Airline[] }) {
-  const t = useT();
-
-  return (
-    <dl className="grid gap-3 sm:grid-cols-3">
-      <ResultItem term={t.adminPricing.preview.result}>
-        {/* -ml-1 lines the price up with the labels: the tag has its own small padding. */}
-        <CashPriceTag price={price} className="-ml-1" />
-      </ResultItem>
-
-      <ResultItem term={t.adminPricing.preview.ruleUsed}>
-        {price.status === "no_rule"
-          ? t.adminPricing.preview.noRule
-          : ruleUsedText(t, airlines, price.rule)}
-      </ResultItem>
-
-      {price.status === "priced" ? (
-        <ResultItem term={t.adminPricing.preview.calculation}>
-          <span className="tabular-nums">{price.explanation}</span>
-        </ResultItem>
-      ) : null}
-
-      {price.status === "hidden" ? (
-        <ResultItem term={t.adminPricing.preview.calculation}>
-          {t.adminPricing.preview.hidden}
-        </ResultItem>
-      ) : null}
-    </dl>
-  );
-}
-
 export function PreviewResultView({
   result,
   airlines,
@@ -69,18 +28,44 @@ export function PreviewResultView({
   airlines: readonly Airline[];
 }) {
   const t = useT();
+  const texts = t.adminPricing.preview;
+
+  let amount: string;
+  let line: string;
+  let rule: string | null = null;
+
+  if (result.status === "invalid") {
+    amount = "—";
+    line = texts.invalid;
+  } else if (result.price.status === "no_rule") {
+    amount = "—";
+    line = texts.noRule;
+  } else if (result.price.status === "hidden") {
+    amount = "—";
+    line = texts.hidden;
+    rule = ruleUsedText(t, airlines, result.price.rule);
+  } else {
+    amount = formatMoney(result.price.total, result.price.currency);
+    line = result.price.explanation;
+    rule = ruleUsedText(t, airlines, result.price.rule);
+  }
 
   return (
     // The answer changes while somebody types in a field above. aria-live
     // tells screen readers about it without the focus having to move. The box
-    // itself always stays on the page: a change is only announced inside a
-    // box that was already there before the change.
-    <div aria-live="polite" className="rounded-md bg-sunken p-3">
-      {result.status === "invalid" ? (
-        <p className="text-base text-fg-muted">{t.adminPricing.preview.invalid}</p>
-      ) : (
-        <PriceDetails price={result.price} airlines={airlines} />
-      )}
+    // always stays on the page: a change is only announced inside a box that
+    // was already there before the change.
+    <div aria-live="polite" className="grid gap-3">
+      <div className="rounded-field bg-accent px-3.5 py-3 text-on-accent">
+        <div className="text-[11px] font-bold tracking-[0.08em] uppercase">{texts.result}</div>
+        <div className="mt-0.5 font-mono text-[clamp(26px,3.6vw,32px)] leading-[1.1] font-bold tracking-[-0.04em] tabular-nums">
+          {amount}
+        </div>
+        <div className="mt-1.5 font-mono text-xs font-medium break-words">{line}</div>
+      </div>
+      <p className="text-sm text-fg-muted">
+        {texts.ruleUsed} <span className="font-bold text-fg">{rule ?? t.common.states.none}</span>
+      </p>
     </div>
   );
 }

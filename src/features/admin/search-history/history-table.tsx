@@ -1,10 +1,13 @@
 "use client";
 
-/** The table of the search history: one row per search, in the order it is given. */
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
-import { formatDateTime, formatFlightDate, formatRoute } from "@/core/format";
+/**
+ * The list of the search history, in the style of the design's audit log:
+ * when it was searched, who searched, the route in monospaced capitals, and
+ * the trip details (flight date, cabin, travellers, airline).
+ */
+import { formatDayLabel, formatRoute, formatShortDateTime } from "@/core/format";
 import type { Id, Search } from "@/core/types";
-import { useT } from "@/i18n";
+import { plural, useT } from "@/i18n";
 
 export function HistoryTable({
   searches,
@@ -17,43 +20,40 @@ export function HistoryTable({
   airlineNamesById: ReadonlyMap<Id, string>;
 }) {
   const t = useT();
-  const columns = t.adminSearches.columns;
 
   return (
-    // The minimum width keeps the columns readable on a phone: the table then
-    // scrolls sideways inside its own box.
-    <Table caption={t.adminSearches.title} className="min-w-200">
-      <THead>
-        <Tr>
-          <Th>{columns.when}</Th>
-          <Th>{columns.who}</Th>
-          <Th>{columns.route}</Th>
-          <Th>{columns.date}</Th>
-          <Th>{columns.cabin}</Th>
-          <Th className="text-right">{columns.passengers}</Th>
-          <Th>{columns.airline}</Th>
-        </Tr>
-      </THead>
-      <TBody>
-        {searches.map((search) => (
-          <Tr key={search.id}>
-            <Td className="whitespace-nowrap tabular-nums text-fg-muted">
-              <time dateTime={search.createdAt}>{formatDateTime(search.createdAt)}</time>
-            </Td>
-            {/* Somebody who has left the team is no longer in the team list. */}
-            <Td>{namesByUserId.get(search.userId) ?? t.common.unknownPerson}</Td>
-            <Td className="whitespace-nowrap font-medium">
-              {formatRoute(search.origin, search.destination)}
-            </Td>
-            <Td className="whitespace-nowrap tabular-nums">
-              <time dateTime={search.date}>{formatFlightDate(search.date)}</time>
-            </Td>
-            <Td>{t.common.cabins[search.cabin]}</Td>
-            <Td className="text-right tabular-nums">{search.passengers}</Td>
-            <Td>{airlineNamesById.get(search.airlineId) ?? t.adminSearches.unknownAirline}</Td>
-          </Tr>
-        ))}
-      </TBody>
-    </Table>
+    <ul aria-label={t.adminSearches.title}>
+      {searches.map((search) => (
+        <li
+          key={search.id}
+          className="-mt-px flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border px-4 py-[11px] text-[0.875rem] min-[860px]:grid min-[860px]:grid-cols-[110px_128px_120px_minmax(0,1fr)]"
+        >
+          <time
+            dateTime={search.createdAt}
+            className="flex-[0_0_118px] font-mono text-[13px] font-medium text-fg-muted"
+          >
+            {formatShortDateTime(search.createdAt)}
+          </time>
+          {/* Somebody who has left the team is no longer in the team list. */}
+          <span className="flex-[0_0_128px] font-bold">
+            {namesByUserId.get(search.userId) ?? t.common.unknownPerson}
+          </span>
+          <span className="flex-[0_0_120px] font-mono font-bold whitespace-nowrap">
+            {formatRoute(search.origin, search.destination)}
+          </span>
+          <span className="min-w-0 flex-[1_1_260px] text-fg-muted">
+            <time dateTime={search.date} className="text-fg">
+              {formatDayLabel(search.date)}
+            </time>
+            {" · "}
+            {t.common.cabins[search.cabin]}
+            {" · "}
+            {plural(search.passengers, t.search.recent.passengers)}
+            {" · "}
+            {airlineNamesById.get(search.airlineId) ?? t.adminSearches.unknownAirline}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

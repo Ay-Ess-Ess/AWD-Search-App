@@ -1,26 +1,23 @@
 "use client";
 
 /**
- * Admin → Audit log: every change made in the admin panel, newest first,
- * with filters for the action, the person, a text and a date range.
+ * Admin → Audit log, as in the design: every change made in the admin
+ * panel, newest first, with area chips, a search box, a count and an
+ * "Export CSV" button for what is shown.
  */
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardBody } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { useToast } from "@/components/ui/toast";
 import { useAuditLog, useTeam } from "@/data/hooks";
 import { LoadError } from "@/features/shell/load-error";
-import { plural, useT } from "@/i18n";
+import { fill, plural, useT } from "@/i18n";
+import { downloadFile } from "@/lib/download-file";
 
-import {
-  filterAuditEntries,
-  newestFirst,
-  NO_FILTERS,
-  peopleInLog,
-  type AuditFilters,
-} from "./audit-filter";
-import { AuditFiltersCard } from "./audit-filters-card";
+import { auditCsv } from "./audit-csv";
+import { filterAuditEntries, newestFirst, NO_FILTERS, type AuditFilters } from "./audit-filter";
+import { AuditFilterRow } from "./audit-filters";
 import { AuditTable } from "./audit-table";
 import { AuditTableSkeleton } from "./audit-table-skeleton";
 
@@ -29,6 +26,7 @@ const PAGE_SIZE = 50;
 
 export function AuditScreen() {
   const t = useT();
+  const toast = useToast();
   const auditLog = useAuditLog();
   // The log only stores user ids. The team list supplies the names.
   const team = useTeam();
@@ -36,20 +34,16 @@ export function AuditScreen() {
   const [filters, setFilters] = useState<AuditFilters>(NO_FILTERS);
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
+  const namesByUserId = useMemo(
+    () => new Map((team.data ?? []).map((member) => [member.id, member.name])),
+    [team.data],
+  );
   // The log can grow long, so it is sorted and filtered only when the log or
   // the filters change, not on every render.
   const sortedEntries = useMemo(() => newestFirst(auditLog.data ?? []), [auditLog.data]);
   const matchingEntries = useMemo(
-    () => filterAuditEntries(sortedEntries, filters),
-    [sortedEntries, filters],
-  );
-  const people = useMemo(
-    () => peopleInLog(sortedEntries, team.data ?? []),
-    [sortedEntries, team.data],
-  );
-  const namesByUserId = useMemo(
-    () => new Map((team.data ?? []).map((member) => [member.id, member.name])),
-    [team.data],
+    () => filterAuditEntries(sortedEntries, filters, namesByUserId),
+    [sortedEntries, filters, namesByUserId],
   );
 
   const bothLoaded = auditLog.data !== undefined && team.data !== undefined;
@@ -60,33 +54,39 @@ export function AuditScreen() {
     setVisibleCount(PAGE_SIZE);
   }
 
+  function exportCsv() {
+    downloadFile(
+      "milepost-audit-log.csv",
+      auditCsv(matchingEntries, namesByUserId, t),
+      "text/csv;charset=utf-8",
+    );
+    toast.show({ title: plural(matchingEntries.length, t.adminAudit.exported), tone: "success" });
+  }
+
   function renderLog() {
     if (auditLog.isPending || team.isPending) return <AuditTableSkeleton />;
 
-    if (auditLog.isError) {
+    if (auditLog.isError || team.isError) {
+      // Without the team list every row would say "Former member", which would
+      // be wrong, so the log waits for the names.
       return (
-        <CardBody>
-          <LoadError error={auditLog.error} onRetry={() => auditLog.refetch()} />
-        </CardBody>
-      );
-    }
-
-    // Without the team list every row would say "Former member", which would
-    // be wrong, so the log waits for the names.
-    if (team.isError) {
-      return (
-        <CardBody>
-          <LoadError error={team.error} onRetry={() => team.refetch()} />
-        </CardBody>
+        <div className="p-4">
+          <LoadError
+            error={auditLog.error ?? team.error}
+            onRetry={() => {
+              if (auditLog.isError) auditLog.refetch();
+              if (team.isError) team.refetch();
+            }}
+          />
+        </div>
       );
     }
 
     if (sortedEntries.length === 0) {
-      return <CardBody className="text-base text-fg-muted">{t.adminAudit.empty}</CardBody>;
+      return <p className="px-4 py-7 text-center text-fg-muted">{t.adminAudit.empty}</p>;
     }
-
     if (matchingEntries.length === 0) {
-      return <CardBody className="text-base text-fg-muted">{t.adminAudit.noMatches}</CardBody>;
+      return <p className="px-4 py-7 text-center text-fg-muted">{t.adminAudit.noMatches}</p>;
     }
 
     return (
@@ -108,26 +108,33 @@ export function AuditScreen() {
 
   return (
     <>
-      <PageHeader title={t.adminAudit.title} description={t.adminAudit.description} />
+      <PageHeader
+        title={t.adminAudit.title}
+        description={t.adminAudit.description}
+        actions={
+          <Button disabled={!bothLoaded || matchingEntries.length === 0} onClick={exportCsv}>
+            {t.adminAudit.exportCsv}
+          </Button>
+        }
+      />
 
-      <AuditFiltersCard filters={filters} people={people} onChange={changeFilters} />
+      <AuditFilterRow filters={filters} onChange={changeFilters} />
 
-      <div className="space-y-2">
-        {/*
-          role="status" makes a screen reader say the new number when a filter
-          changes it. The paragraph is always on the page, because only changes
-          inside an existing status area are announced.
-        */}
-        <p role="status" className="px-1 text-sm text-fg-muted tabular-nums">
-          {bothLoaded ? plural(matchingEntries.length, t.adminAudit.count) : null}
-        </p>
+      {/*
+        role="status" makes a screen reader say the new number when a filter
+        changes it. The paragraph is always on the page, because only changes
+        inside an existing status area are announced.
+      */}
+      <p role="status" className="text-sm text-fg-muted tabular-nums">
+        {bothLoaded
+          ? fill(plural(sortedEntries.length, t.adminAudit.count), {
+              shown: matchingEntries.length,
+            })
+          : null}
+      </p>
 
-        {/*
-          The small padding keeps the grey header row of the table clear of the
-          card's rounded corners, and leaves room for the focus outline of the
-          table's scroll box.
-        */}
-        <Card className="p-1">{renderLog()}</Card>
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
+        {renderLog()}
       </div>
     </>
   );

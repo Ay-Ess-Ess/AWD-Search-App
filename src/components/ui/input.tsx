@@ -16,9 +16,16 @@ export interface InputProps extends ComponentProps<"input"> {
   leading?: ReactNode;
   /** A small element inside the box, after the text. */
   trailing?: ReactNode;
+  /** "pill" is the round search box above lists (Audit log, Search history). */
+  shape?: "box" | "pill";
 }
 
-const BOX_CLASSES = "h-8 w-full rounded-md border bg-surface text-base text-fg";
+// The design: a 44px box on the page colour, bold text, and an ink border
+// while it has focus (that border is the focus indicator).
+const BOX_CLASSES =
+  "min-h-11 w-full rounded-md border bg-bg text-base font-semibold text-fg transition-colors duration-150 focus:border-fg focus-visible:outline-none has-[:focus]:border-fg";
+const PILL_CLASSES =
+  "min-h-10 w-full rounded-full border bg-surface text-[0.875rem] text-fg transition-colors duration-150 focus:border-fg focus-visible:outline-none has-[:focus]:border-fg";
 
 // Number inputs hide the browser's tiny up/down arrows (they are easy to hit
 // by accident) and use digits of equal width so amounts line up.
@@ -37,12 +44,14 @@ export function Input({
   invalid,
   leading,
   trailing,
+  shape = "box",
   className,
   type = "text",
   ...rest
 }: InputProps) {
   const showAsInvalid = isMarkedInvalid(invalid, rest["aria-invalid"]);
-  const borderClass = showAsInvalid ? "border-danger" : "border-border-strong";
+  const borderClass = showAsInvalid ? "border-warning" : "border-border";
+  const boxClasses = shape === "pill" ? PILL_CLASSES : BOX_CLASSES;
   const numberClasses = type === "number" ? NUMBER_CLASSES : undefined;
 
   if (leading === undefined && trailing === undefined) {
@@ -52,9 +61,10 @@ export function Input({
         {...rest}
         aria-invalid={showAsInvalid ? true : undefined}
         className={cn(
-          BOX_CLASSES,
+          boxClasses,
           borderClass,
-          "px-3 placeholder:text-fg-subtle disabled:cursor-not-allowed disabled:opacity-50",
+          shape === "pill" ? "px-3.5" : "px-3",
+          "placeholder:font-medium placeholder:text-fg-subtle disabled:cursor-not-allowed disabled:opacity-50",
           numberClasses,
           className,
         )}
@@ -62,16 +72,14 @@ export function Input({
     );
   }
 
-  // With adornments the outer box carries the border, and the focus outline
-  // moves to it as well: the adornments sit inside the box, so an outline
-  // around only the text part would look broken. The outline is still drawn,
-  // with the same colour and width as everywhere else.
+  // With adornments the outer box carries the border, so it also shows the
+  // focus: the adornments sit inside the box.
   return (
     <div
       className={cn(
-        BOX_CLASSES,
+        boxClasses,
         borderClass,
-        "flex items-center gap-2 px-3 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus",
+        "flex items-center gap-2 px-3 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50",
         className,
       )}
     >
@@ -83,7 +91,7 @@ export function Input({
         {...rest}
         aria-invalid={showAsInvalid ? true : undefined}
         className={cn(
-          "h-full min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-subtle disabled:cursor-not-allowed",
+          "h-full min-h-10 min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:font-medium placeholder:text-fg-subtle disabled:cursor-not-allowed",
           numberClasses,
         )}
       />
@@ -106,8 +114,8 @@ export function Textarea({
       {...rest}
       aria-invalid={showAsInvalid ? true : undefined}
       className={cn(
-        "block min-h-20 w-full resize-y rounded-md border bg-surface px-3 py-1.5 text-base text-fg placeholder:text-fg-subtle disabled:cursor-not-allowed disabled:opacity-50",
-        showAsInvalid ? "border-danger" : "border-border-strong",
+        "block min-h-24 w-full resize-y rounded-md border bg-bg px-3 py-2.5 text-base leading-[1.4] text-fg transition-colors duration-150 placeholder:text-fg-subtle focus:border-fg focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+        showAsInvalid ? "border-warning" : "border-border",
         className,
       )}
     />

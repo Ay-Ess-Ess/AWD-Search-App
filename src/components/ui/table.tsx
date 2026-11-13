@@ -48,7 +48,7 @@ export function Table({
       role={caption !== undefined ? "region" : undefined}
       aria-label={caption}
     >
-      <table className={cn("w-full border-collapse text-sm text-fg", className)} {...rest}>
+      <table className={cn("w-full border-collapse text-[0.875rem] text-fg", className)} {...rest}>
         {caption !== undefined ? <caption className="sr-only">{caption}</caption> : null}
         {children}
       </table>
@@ -107,7 +107,7 @@ export function Th({
 }) {
   const t = useT();
   const cellClasses = cn(
-    "px-3 py-2 text-xs font-medium whitespace-nowrap text-fg-muted",
+    "label-caps px-4 py-2.5 whitespace-nowrap",
     ALIGN_CLASSES[align],
     className,
   );
@@ -132,7 +132,7 @@ export function Th({
       <button
         type="button"
         onClick={onSort}
-        className="-my-1 inline-flex min-h-6 items-center gap-1 rounded-sm font-medium hover:text-fg"
+        className="-my-1 inline-flex min-h-6 items-center gap-1 rounded-sm uppercase hover:text-fg"
       >
         {children}
         <SortIcon sort={sort} />
@@ -154,7 +154,7 @@ export function Td({
   return (
     <td
       className={cn(
-        "px-3 py-2 align-middle",
+        "px-4 py-3 align-middle",
         ALIGN_CLASSES[resolvedAlign],
         // Digits of equal width, on one line, so a column of amounts can be compared at a glance.
         numeric && "whitespace-nowrap tabular-nums",

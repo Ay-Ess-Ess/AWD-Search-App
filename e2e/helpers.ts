@@ -13,6 +13,9 @@ export type Account = (typeof ACCOUNTS)[keyof typeof ACCOUNTS];
 /** The text of the site, so tests find controls by the same words a person reads. */
 export const t = en;
 
+/** The headline of the Search page, its only <h1>. */
+export const SEARCH_HEADLINE = `${t.search.hero.before} ${t.search.hero.highlight}`;
+
 /**
  * Opens the Search page as the given demo account. There is no sign-in page
  * for now: the site starts as the owner, and the "Demo data" menu switches
@@ -20,16 +23,31 @@ export const t = en;
  */
 export async function openAs(page: Page, account: Account): Promise<void> {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1, name: t.search.title })).toBeVisible();
-  const accountButton = page.getByRole("button", { name: t.common.account.menu });
+  await expect(page.getByRole("heading", { level: 1, name: SEARCH_HEADLINE })).toBeVisible();
+  // The demo pill in the top bar names the person the site is showing.
+  const demoButton = page.getByRole("button", { name: new RegExp(`^${t.common.demo.badge}`) });
 
   if (account.email !== ACCOUNTS.owner.email) {
-    await page.getByRole("button", { name: t.common.demo.badge }).click();
-    await page.getByLabel(t.common.demo.role).selectOption(account.email);
+    await demoButton.click();
+    await page.getByLabel(t.common.demo.role).click();
+    await page.getByRole("option", { name: account.name }).click();
     await page.keyboard.press("Escape");
   }
-  // The account button shows the person's name once the session is theirs.
-  await expect(accountButton).toContainText(account.name);
+  await expect(demoButton).toContainText(account.name);
+}
+
+/**
+ * Chooses a day in the date picker of the search form with the keyboard,
+ * the way a person would: the calendar opens on today, and every Arrow Down
+ * is one week, every Arrow Right one day.
+ */
+export async function chooseDaysFromToday(page: Page, days: number): Promise<void> {
+  await page.getByRole("button", { name: new RegExp(`^${t.search.form.date}`) }).click();
+  // The calendar puts the focus on today once it is open; keys pressed before that are lost.
+  await expect(page.locator("[data-day]:focus")).toHaveCount(1);
+  for (let week = 0; week < Math.floor(days / 7); week += 1) await page.keyboard.press("ArrowDown");
+  for (let day = 0; day < days % 7; day += 1) await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Enter");
 }
 
 /**

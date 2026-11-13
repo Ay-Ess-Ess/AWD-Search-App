@@ -23,13 +23,15 @@ const BACKDROP_CLASSES =
   "fixed inset-0 z-50 bg-overlay transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0";
 
 const PANEL_CLASSES =
-  "flex max-h-full w-full flex-col rounded-lg border border-border bg-surface text-fg shadow-lg transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0";
+  "flex max-h-full w-full flex-col rounded-xl border border-border bg-surface text-fg shadow-xl transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0";
 
 const SIZE_CLASSES: Record<"sm" | "md" | "lg", string> = {
-  sm: "max-w-sm",
+  sm: "max-w-[440px]",
   md: "max-w-lg",
   lg: "max-w-2xl",
 };
+
+const TITLE_CLASSES = "text-xl font-extrabold tracking-[-0.02em] text-balance";
 
 // Hidden inputs are left out because they cannot take focus at all.
 const FIELD_SELECTOR =
@@ -90,29 +92,29 @@ export function Dialog({
             initialFocus={chooseInitialFocus}
             className={cn(PANEL_CLASSES, SIZE_CLASSES[size])}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-border py-3 pr-3 pl-4">
-              <div className="min-w-0 space-y-1 py-0.5">
-                <BaseDialog.Title className="text-lg font-semibold">{title}</BaseDialog.Title>
+            <div className="flex items-start justify-between gap-3 pt-5 pr-4 pl-5">
+              <div className="min-w-0 space-y-2">
+                <BaseDialog.Title className={TITLE_CLASSES}>{title}</BaseDialog.Title>
                 {description !== undefined ? (
-                  <BaseDialog.Description className="text-sm text-fg-muted">
+                  <BaseDialog.Description className="text-fg-muted text-pretty">
                     {description}
                   </BaseDialog.Description>
                 ) : null}
               </div>
-              <BaseDialog.Close render={<IconButton label={t.ui.close} size="sm" />}>
+              <BaseDialog.Close
+                render={<IconButton label={t.ui.close} variant="secondary" size="md" />}
+              >
                 <X className="size-4" aria-hidden="true" />
               </BaseDialog.Close>
             </div>
 
             {/* Only the body scrolls, so the title and the buttons never leave the screen. */}
-            <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
               {children}
             </div>
 
             {footer !== undefined ? (
-              <div className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3">
-                {footer}
-              </div>
+              <div className="flex flex-wrap justify-end gap-2 px-5 pb-5">{footer}</div>
             ) : null}
           </BaseDialog.Popup>
         </BaseDialog.Viewport>
@@ -167,20 +169,21 @@ export function ConfirmDialog({
         <BaseAlertDialog.Backdrop className={BACKDROP_CLASSES} />
         <BaseAlertDialog.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <BaseAlertDialog.Popup className={cn(PANEL_CLASSES, SIZE_CLASSES.sm)}>
-            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-4">
-              <BaseAlertDialog.Title className="text-lg font-semibold">
-                {title}
-              </BaseAlertDialog.Title>
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pt-5">
+              <BaseAlertDialog.Title className={TITLE_CLASSES}>{title}</BaseAlertDialog.Title>
               {description !== undefined ? (
                 // A <div> instead of the default <p>, because the description may contain block elements.
-                <BaseAlertDialog.Description render={<div />} className="text-base text-fg-muted">
+                <BaseAlertDialog.Description
+                  render={<div />}
+                  className="text-base text-fg-muted text-pretty"
+                >
                   {description}
                 </BaseAlertDialog.Description>
               ) : null}
               {children}
             </div>
 
-            <div className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3">
+            <div className="flex flex-wrap justify-end gap-2 px-5 pt-[18px] pb-5">
               <Button variant="secondary" disabled={busy} onClick={() => handleOpenChange(false)}>
                 {cancelLabel ?? t.ui.cancel}
               </Button>

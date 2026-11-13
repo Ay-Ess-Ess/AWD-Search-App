@@ -34,60 +34,60 @@
 :root {
   color-scheme: light;
 
-  --mp-bg: #f6f6f3;
+  --mp-bg: #f4f3ee;
   --mp-surface: #ffffff;
-  --mp-sunken: #efefeb;
-  --mp-border: #e0dfd9;
-  --mp-border-strong: #8a8980;
+  --mp-sunken: #eae9e1;
+  --mp-border: #d9d7cc;
+  --mp-border-strong: #15171a;
 
-  --mp-fg: #1b1b18;
-  --mp-fg-muted: #57564f;
-  --mp-fg-subtle: #696860;
+  --mp-fg: #15171a;
+  --mp-fg-muted: #5c6058;
+  --mp-fg-subtle: #5c6058;
 
-  --mp-accent: #0f766e;
-  --mp-accent-hover: #0b5d57;
-  --mp-accent-soft: #e3f2f0;
-  --mp-on-accent: #ffffff;
+  --mp-accent: #c8f031;
+  --mp-accent-hover: #bce22e;
+  --mp-accent-soft: #ecfab9;
+  --mp-on-accent: #14160f;
 
-  --mp-success: #127436;
-  --mp-success-soft: #e6f4ea;
-  --mp-warning: #a14a08;
-  --mp-warning-soft: #fcf1e0;
-  --mp-danger: #b91c1c;
-  --mp-danger-soft: #fceaea;
+  --mp-success: #1c7038;
+  --mp-success-soft: #e3efe6;
+  --mp-warning: #9a4f08;
+  --mp-warning-soft: #f5eadc;
+  --mp-danger: #b3261e;
+  --mp-danger-soft: #f6e2e0;
 
-  --mp-focus: #0f766e;
-  --mp-overlay: rgb(20 20 18 / 0.45);
-  --mp-shadow: 20 20 18;
+  --mp-focus: #15171a;
+  --mp-overlay: rgb(0 0 0 / 0.42);
+  --mp-shadow: 0 0 0;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
 
-    --mp-bg: #111110;
-    --mp-surface: #1a1a18;
-    --mp-sunken: #151514;
-    --mp-border: #2d2d2a;
-    --mp-border-strong: #6e6e66;
+    --mp-bg: #101110;
+    --mp-surface: #191b19;
+    --mp-sunken: #232623;
+    --mp-border: #30342f;
+    --mp-border-strong: #eceee8;
 
-    --mp-fg: #ededea;
-    --mp-fg-muted: #adaca4;
-    --mp-fg-subtle: #918f87;
+    --mp-fg: #eceee8;
+    --mp-fg-muted: #a0a59b;
+    --mp-fg-subtle: #a0a59b;
 
-    --mp-accent: #2dd4bf;
-    --mp-accent-hover: #5eead4;
-    --mp-accent-soft: #10302c;
-    --mp-on-accent: #04211e;
+    --mp-accent: #c8f031;
+    --mp-accent-hover: #bce22e;
+    --mp-accent-soft: #3b4519;
+    --mp-on-accent: #14160f;
 
-    --mp-success: #4ade80;
-    --mp-success-soft: #10301b;
-    --mp-warning: #fbbf24;
-    --mp-warning-soft: #33250a;
-    --mp-danger: #f87171;
-    --mp-danger-soft: #3a1616;
+    --mp-success: #7ddc9a;
+    --mp-success-soft: #1a2e20;
+    --mp-warning: #f0b35a;
+    --mp-warning-soft: #33270f;
+    --mp-danger: #ff8a80;
+    --mp-danger-soft: #3a1d1b;
 
-    --mp-focus: #2dd4bf;
+    --mp-focus: #eceee8;
     --mp-overlay: rgb(0 0 0 / 0.6);
     --mp-shadow: 0 0 0;
   }
@@ -96,29 +96,29 @@
 :root[data-theme="dark"] {
   color-scheme: dark;
 
-  --mp-bg: #111110;
-  --mp-surface: #1a1a18;
-  --mp-sunken: #151514;
-  --mp-border: #2d2d2a;
-  --mp-border-strong: #6e6e66;
+  --mp-bg: #101110;
+  --mp-surface: #191b19;
+  --mp-sunken: #232623;
+  --mp-border: #30342f;
+  --mp-border-strong: #eceee8;
 
-  --mp-fg: #ededea;
-  --mp-fg-muted: #adaca4;
-  --mp-fg-subtle: #918f87;
+  --mp-fg: #eceee8;
+  --mp-fg-muted: #a0a59b;
+  --mp-fg-subtle: #a0a59b;
 
-  --mp-accent: #2dd4bf;
-  --mp-accent-hover: #5eead4;
-  --mp-accent-soft: #10302c;
-  --mp-on-accent: #04211e;
+  --mp-accent: #c8f031;
+  --mp-accent-hover: #bce22e;
+  --mp-accent-soft: #3b4519;
+  --mp-on-accent: #14160f;
 
-  --mp-success: #4ade80;
-  --mp-success-soft: #10301b;
-  --mp-warning: #fbbf24;
-  --mp-warning-soft: #33250a;
-  --mp-danger: #f87171;
-  --mp-danger-soft: #3a1616;
+  --mp-success: #7ddc9a;
+  --mp-success-soft: #1a2e20;
+  --mp-warning: #f0b35a;
+  --mp-warning-soft: #33270f;
+  --mp-danger: #ff8a80;
+  --mp-danger-soft: #3a1d1b;
 
-  --mp-focus: #2dd4bf;
+  --mp-focus: #eceee8;
   --mp-overlay: rgb(0 0 0 / 0.6);
   --mp-shadow: 0 0 0;
 }
@@ -133,28 +133,32 @@
   --color-transparent: transparent;
   --color-current: currentColor;
 
-  /* A dense work tool: 14px body text, 13px tables. */
-  --text-xs: 0.75rem;
+  /* The Milepost design: 15px body text, 13px secondary text, 11px labels. */
+  --text-xs: 0.6875rem;
   --text-xs--line-height: 1rem;
   --text-sm: 0.8125rem;
   --text-sm--line-height: 1.125rem;
-  --text-base: 0.875rem;
-  --text-base--line-height: 1.25rem;
-  --text-lg: 1rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.3125rem;
+  --text-lg: 1.125rem;
   --text-lg--line-height: 1.5rem;
   --text-xl: 1.25rem;
   --text-xl--line-height: 1.75rem;
-  --text-2xl: 1.5rem;
-  --text-2xl--line-height: 2rem;
+  --text-2xl: 2rem;
+  --text-2xl--line-height: 2.25rem;
 
-  --radius-sm: 0.25rem;
-  --radius-md: 0.375rem;
-  --radius-lg: 0.625rem;
+  /* Tags 6px, buttons and inputs 10px, field boxes 12px, cards 14px, pop-ups 16px. */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.625rem;
+  --radius-field: 0.75rem;
+  --radius-lg: 0.875rem;
+  --radius-xl: 1rem;
+  --radius-panel: 1.125rem;
 }
 
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-hanken), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, monospace;
 
   --color-bg: var(--mp-bg);
   --color-surface: var(--mp-surface);
@@ -181,9 +185,41 @@
   --color-focus: var(--mp-focus);
   --color-overlay: var(--mp-overlay);
 
-  --shadow-sm: 0 1px 2px rgb(var(--mp-shadow) / 0.06);
-  --shadow-md: 0 4px 12px rgb(var(--mp-shadow) / 0.1), 0 1px 3px rgb(var(--mp-shadow) / 0.08);
-  --shadow-lg: 0 16px 40px rgb(var(--mp-shadow) / 0.18), 0 2px 6px rgb(var(--mp-shadow) / 0.1);
+  --shadow-sm: 0 1px 3px rgb(var(--mp-shadow) / 0.16);
+  --shadow-md: 0 10px 30px rgb(var(--mp-shadow) / 0.25);
+  --shadow-lg: 0 18px 48px rgb(var(--mp-shadow) / 0.22), 0 2px 6px rgb(var(--mp-shadow) / 0.08);
+  --shadow-xl: 0 24px 64px rgb(var(--mp-shadow) / 0.3);
+}
+
+/* ---------------------------------------------------------------------------
+ * Text styles of the design
+ * ------------------------------------------------------------------------- */
+
+/*
+ * Plain classes (not `@utility`), so they are always in the stylesheet.
+ * They sit in the components layer: a utility such as `text-fg` next to
+ * them still wins.
+ */
+@layer components {
+  /* The small capitals above a value: "FROM", "DATE", "SEARCHES TODAY". */
+  .label-caps {
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--mp-fg-muted);
+  }
+
+  /* The heading of a card or a list: "RECENT SEARCHES", "CONNECTOR HEALTH". */
+  .section-title {
+    font-size: 0.75rem;
+    line-height: 1rem;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--mp-fg-muted);
+  }
 }
 
 /* ---------------------------------------------------------------------------
@@ -197,8 +233,9 @@
   }
 
   body {
+    font-family: var(--font-sans);
     font-size: var(--text-base);
-    line-height: var(--text-base--line-height);
+    line-height: 1.4;
   }
 
   /* One focus style everywhere, visible in both themes. */
@@ -215,8 +252,8 @@
   }
 
   ::selection {
-    background-color: var(--mp-accent-soft);
-    color: var(--mp-fg);
+    background-color: var(--mp-accent);
+    color: var(--mp-on-accent);
   }
 }
 

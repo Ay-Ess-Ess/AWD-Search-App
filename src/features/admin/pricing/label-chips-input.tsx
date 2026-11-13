@@ -58,14 +58,14 @@ export function LabelChipsInput({
               {labels.map((label) => (
                 <li
                   key={label}
-                  className="inline-flex max-w-full items-center gap-1 rounded-sm border border-border bg-sunken py-0.5 pr-0.5 pl-2 text-sm text-fg"
+                  className="inline-flex max-w-full items-center gap-1 rounded-full bg-accent py-1 pr-1 pl-3 text-sm font-bold text-on-accent"
                 >
                   <span className="min-w-0 break-words">{label}</span>
                   <button
                     type="button"
                     aria-label={fill(t.adminPricing.editor.removeLabel, { label })}
                     onClick={() => removeLabel(label)}
-                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-sm text-fg-muted hover:bg-surface hover:text-fg"
+                    className="inline-flex size-6 shrink-0 items-center justify-center rounded-full hover:bg-on-accent/10"
                   >
                     <X className="size-4" aria-hidden="true" />
                   </button>

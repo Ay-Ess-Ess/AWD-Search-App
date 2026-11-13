@@ -5,17 +5,17 @@ import { ContentSkeleton } from "@/features/shell/app-shell-skeleton";
 export function ManageShellSkeleton() {
   return (
     <div className="flex min-h-dvh flex-col" aria-hidden="true">
-      <div className="border-b border-border bg-surface px-4">
-        <div className="mx-auto flex h-12 w-full max-w-[1440px] items-center gap-4">
-          <Skeleton className="h-5 w-32" />
+      <div className="border-b border-border px-[clamp(14px,3vw,28px)]">
+        <div className="mx-auto flex h-14 w-full max-w-[1240px] items-center gap-4">
+          <Skeleton className="h-6 w-40" />
         </div>
       </div>
-      <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-6 px-4 py-6 lg:flex-row">
-        <div className="space-y-2 lg:w-52 lg:shrink-0">
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-8 w-full" />
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-6 px-[clamp(14px,3vw,28px)] py-6 min-[860px]:flex-row">
+        <div className="space-y-0.5 min-[860px]:w-52 min-[860px]:shrink-0">
+          <Skeleton className="h-11 w-full rounded-md" />
+          <Skeleton className="h-11 w-full rounded-md" />
+          <Skeleton className="h-11 w-full rounded-md" />
+          <Skeleton className="h-11 w-full rounded-md" />
         </div>
         <div className="min-w-0 flex-1">
           <ContentSkeleton />

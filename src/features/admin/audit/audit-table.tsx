@@ -1,28 +1,15 @@
 "use client";
 
-/** The table of the audit log: one row per change, in the order it is given. */
-import { Table, TBody, Td, Th, THead, Tr } from "@/components/ui/table";
-import { VisuallyHidden } from "@/components/ui/visually-hidden";
-import { formatDateTime } from "@/core/format";
+/**
+ * The list of the audit log, as in the design: when (in small monospaced
+ * text), who, a tag with the area, and what changed, one row per entry.
+ */
+import { formatShortDateTime } from "@/core/format";
 import type { AuditEntry, Id } from "@/core/types";
 import { useT } from "@/i18n";
 
-/** The old or the new value of a change. Long values wrap inside the cell. */
-function ValueCell({ value }: { value: string | null }) {
-  const t = useT();
-
-  if (value === null) {
-    return (
-      <Td className="text-fg-muted">
-        {/* A screen reader would skip a lone dash or read it oddly, so it gets a word instead. */}
-        <span aria-hidden="true">{t.adminAudit.noValue}</span>
-        <VisuallyHidden>{t.common.states.none}</VisuallyHidden>
-      </Td>
-    );
-  }
-
-  return <Td className="break-words">{value}</Td>;
-}
+import { auditArea } from "./audit-filter";
+import { auditEntryText } from "./audit-text";
 
 export function AuditTable({
   entries,
@@ -33,42 +20,32 @@ export function AuditTable({
   namesByUserId: ReadonlyMap<Id, string>;
 }) {
   const t = useT();
-  const columns = t.adminAudit.columns;
 
   return (
-    // "table-fixed" makes the browser respect the column widths below, so a
-    // long value wraps inside its cell instead of stretching the table. The
-    // three value columns share the space that the first three leave over.
-    // The minimum width keeps them readable on a phone: the table then
-    // scrolls sideways inside its own box.
-    <Table caption={t.adminAudit.title} className="min-w-240 table-fixed">
-      <THead>
-        <Tr>
-          <Th className="w-44">{columns.when}</Th>
-          <Th className="w-36">{columns.who}</Th>
-          <Th className="w-48">{columns.action}</Th>
-          <Th>{columns.target}</Th>
-          <Th>{columns.oldValue}</Th>
-          <Th>{columns.newValue}</Th>
-        </Tr>
-      </THead>
-      <TBody>
-        {entries.map((entry) => (
-          <Tr key={entry.id}>
-            <Td className="whitespace-nowrap tabular-nums text-fg-muted">
-              <time dateTime={entry.createdAt}>{formatDateTime(entry.createdAt)}</time>
-            </Td>
-            {/* Somebody who has left the team is no longer in the team list. */}
-            <Td className="break-words">
-              {namesByUserId.get(entry.userId) ?? t.common.unknownPerson}
-            </Td>
-            <Td className="break-words font-medium">{t.common.auditActions[entry.action]}</Td>
-            <Td className="break-words">{entry.target}</Td>
-            <ValueCell value={entry.oldValue} />
-            <ValueCell value={entry.newValue} />
-          </Tr>
-        ))}
-      </TBody>
-    </Table>
+    <ul aria-label={t.adminAudit.title}>
+      {entries.map((entry) => (
+        <li
+          key={entry.id}
+          className="-mt-px flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border px-4 py-[11px] text-[0.875rem] min-[860px]:grid min-[860px]:grid-cols-[110px_128px_84px_minmax(0,1fr)]"
+        >
+          <time
+            dateTime={entry.createdAt}
+            className="flex-[0_0_118px] font-mono text-[13px] font-medium text-fg-muted"
+          >
+            {formatShortDateTime(entry.createdAt)}
+          </time>
+          {/* Somebody who has left the team is no longer in the team list. */}
+          <span className="flex-[0_0_128px] font-bold">
+            {namesByUserId.get(entry.userId) ?? t.common.unknownPerson}
+          </span>
+          <span className="flex-[0_0_84px]">
+            <span className="rounded-sm border border-border px-[7px] py-px text-xs font-bold">
+              {t.adminAudit.areas[auditArea(entry.action)]}
+            </span>
+          </span>
+          <span className="min-w-0 flex-[1_1_260px] break-words">{auditEntryText(entry, t)}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

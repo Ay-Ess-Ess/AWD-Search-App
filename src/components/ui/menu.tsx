@@ -44,7 +44,7 @@ export function Menu({
         <BaseMenu.Positioner align={align} sideOffset={4} className="z-50">
           <BaseMenu.Popup
             aria-label={label}
-            className="min-w-40 rounded-md border border-border bg-surface py-1 text-fg shadow-md transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
+            className="min-w-44 rounded-xl border border-border bg-surface p-1.5 text-fg shadow-lg transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
           >
             {items.map((item) =>
               "separator" in item ? (
@@ -58,7 +58,7 @@ export function Menu({
                   onClick={item.onSelect}
                   className={cn(
                     // The focus outline is drawn just inside the item so the edge of the menu does not cut it off.
-                    "flex min-h-8 cursor-default items-center gap-2 px-3 py-1.5 text-base -outline-offset-2 select-none data-disabled:cursor-not-allowed data-disabled:opacity-50",
+                    "flex min-h-10 cursor-pointer items-center gap-2 rounded-md px-3 py-1.5 text-[0.875rem] font-semibold -outline-offset-2 select-none data-disabled:cursor-not-allowed data-disabled:opacity-45",
                     item.tone === "danger"
                       ? "text-danger data-highlighted:bg-danger-soft"
                       : "text-fg data-highlighted:bg-sunken",

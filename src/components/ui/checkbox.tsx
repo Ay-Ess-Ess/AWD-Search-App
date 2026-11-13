@@ -60,12 +60,12 @@ export function Checkbox({
             aria-describedby={description ? descriptionId : undefined}
             // The border is darker than on text inputs: it is all there is to
             // see of an empty checkbox, so it must stand out from the page.
-            className="peer size-4 cursor-[inherit] appearance-none rounded-sm border border-fg-subtle bg-surface checked:border-accent checked:bg-accent"
+            className="peer size-4 cursor-[inherit] appearance-none rounded-sm border border-fg-muted bg-surface checked:border-fg checked:bg-fg"
           />
           <Check
             aria-hidden="true"
             strokeWidth={3}
-            className="pointer-events-none absolute top-0.5 left-0.5 hidden size-3 text-on-accent peer-checked:block"
+            className="pointer-events-none absolute top-0.5 left-0.5 hidden size-3 text-bg peer-checked:block"
           />
         </span>
         <span className="min-w-0 text-base text-fg">{label}</span>

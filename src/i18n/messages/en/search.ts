@@ -1,43 +1,62 @@
 /** Text for the Search page. */
 export const search = {
+  /** The page title in the browser tab. */
   title: "Search",
+
+  /** The large headline. The second part is highlighted in lime, as in the design. */
+  hero: {
+    before: "Every miles price,",
+    highlight: "in dollars.",
+  },
   description:
-    "Enter a route and a date, then open the airline's own award search. Our cash price appears beside each miles price there.",
+    "Open an airline's own award search with your trip filled in. Our cash price appears beside each miles price there. View only — nothing is booked here.",
 
   form: {
+    /** The name of the search panel, read out by screen readers. */
     heading: "Trip",
+    flightTitle: "One-way flight",
     from: "From",
     to: "To",
-    airportPlaceholder: "City or airport code",
-    noAirports: "No airport matches that.",
+    airportPlaceholder: "City or airport",
+    matchingAirports: "Matching airports",
+    airportCount: { one: "{count} result", other: "{count} results" },
+    noAirports: "No airport found",
+    noAirportsHint: "Try a city name or a three-letter code.",
     loadingAirports: "Loading airports…",
-    swap: "Swap From and To",
+    tagSelected: "Selected",
+    tagDestination: "Your destination",
+    tagOrigin: "Your origin",
+    swap: "Swap airports",
     date: "Date",
+    datePlaceholder: "Choose a day",
     cabin: "Cabin",
-    passengers: "Passengers",
-    oneWayNote: "Searches are one-way.",
+    passengers: "Travellers",
+    fewerPassengers: "Fewer travellers",
+    morePassengers: "More travellers",
+    /** "From: Choose an airport from the list." */
+    fieldError: "{field}: {message}",
   },
 
   airlines: {
-    heading: "Open the award search",
-    /** The link text is the airline's name; this is its full spoken label. */
+    /** The visible text of the button. */
+    searchOn: "Search on {airline}",
+    /** The full spoken label of the button. */
     openOn: "Search on {airline} (opens in a new tab)",
-    hint: "The airline's site opens in a new tab with your trip filled in. Sign in there with your own account to see prices in miles.",
-    fixForm: "Complete the trip details first.",
     noneTitle: "No airline is switched on",
     noneBody: "An admin can switch airlines on in the admin panel.",
     noneAction: "Open Airlines",
   },
 
   recent: {
-    heading: "Your recent searches",
+    heading: "Recent searches",
     empty: "Your searches will appear here.",
-    passengers: { one: "{count} passenger", other: "{count} passengers" },
+    oneWay: "One way",
+    passengers: { one: "{count} traveller", other: "{count} travellers" },
     /** The spoken labels below name the route, because every row has the same controls. */
-    useAgain: "Fill the form",
     useAgainFor: "Fill the form with {route}",
     searchAgain: "Search again",
     searchAgainOn: "Search {route} again on {airline} (opens in a new tab)",
+    datePassed: "Date passed",
     /** Shown instead of a name when the airline of a search no longer exists. */
     unknownAirline: "Unknown airline",
   },

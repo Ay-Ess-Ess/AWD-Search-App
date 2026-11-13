@@ -22,7 +22,7 @@ Read `README.md` first: it explains the product and how the folders fit together
 
 **Rules that keep the build green on Next.js 16.4 (Cache Components)**
 
-- Client Components are also rendered on the server at build time. Never touch `window`, `localStorage`, `Date.now()`, `new Date()`, `Math.random()` or `crypto.randomUUID()` during render. Screens under `src/app/(app)` are the exception: `AppShell` makes them browser-only. Use `useNow()` from `src/lib/use-now.ts` for the current time.
+- Client Components are also rendered on the server at build time. Never touch `window`, `localStorage`, `Date.now()`, `new Date()`, `Math.random()` or `crypto.randomUUID()` during render. Screens are the exception: each `page.tsx` wraps its screen in `<Suspense>` + `SessionGate`, which makes it browser-only. The frames (`AppShell`, `ManageShell`) render on the server, so never call `browser()` in a layout or shell (Next.js then cannot check the page for an instant loading state); put session-dependent parts of a frame in `<Suspense>` + `SignedInOnly`. Use `useNow()` from `src/lib/use-now.ts` for the current time.
 - Pages stay hidden, not unmounted, when you navigate away (up to three). Effects must clean up; close transient UI (dialogs, drawers) explicitly; sign-out does a full page load.
 - `useSearchParams()` needs a `<Suspense>` boundary above it. `next dev` hides that mistake; `next build` fails.
 - Do not export `dynamic`, `revalidate`, `runtime` or `fetchCache` from routes. Do not add a PostCSS config (Tailwind runs through the Turbopack loader in `next.config.ts`).

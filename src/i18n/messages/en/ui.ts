@@ -14,4 +14,30 @@ export const ui = {
   on: "On",
   off: "Off",
   notifications: "Notifications",
+
+  /** The calendar of the date picker. */
+  datePicker: {
+    choose: "Choose a date",
+    previousMonth: "Previous month",
+    nextMonth: "Next month",
+    /** Monday first, two letters each, as in the design. */
+    weekdays: ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"],
+    weekdaysSpoken: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+    today: "Today",
+    clear: "Clear date",
+    noDate: "Any day",
+    chooseDay: "Choose a day",
+  },
+
+  /** The time list next to a date. */
+  timePicker: {
+    choose: "Choose a time",
+  },
+
+  /** The keys shown at the bottom of a suggestion list. */
+  keys: {
+    move: "move",
+    select: "select",
+    close: "close",
+  },
 };

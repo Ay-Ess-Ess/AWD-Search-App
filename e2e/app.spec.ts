@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { fill } from "../src/i18n";
-import { ACCOUNTS, openAs, t } from "./helpers";
+import { ACCOUNTS, chooseDaysFromToday, openAs, t } from "./helpers";
 
 /**
  * The main journeys through the site, run in a real browser against the
@@ -65,7 +65,7 @@ test.describe("searching", () => {
     await page.getByRole("combobox", { name: t.search.form.to }).fill("LHR");
     await page.getByRole("option", { name: /LHR/ }).first().click();
     const date = dayFromToday(30);
-    await page.getByLabel(t.search.form.date).fill(date);
+    await chooseDaysFromToday(page, 30);
 
     const united = page.getByRole("link", {
       name: fill(t.search.airlines.openOn, { airline: "United" }),
@@ -114,42 +114,41 @@ test.describe("searching", () => {
 test.describe("admin", () => {
   test("search history lists the whole team and filters by person", async ({ page }) => {
     await page.goto("/manage/searches");
-    const history = page.getByRole("table", { name: t.adminSearches.title });
-    // Five searches by three people in the seed data, plus the header row.
-    await expect(history.getByRole("row")).toHaveCount(6);
+    const history = page.getByRole("list", { name: t.adminSearches.title });
+    // Five searches by three people in the seed data.
+    await expect(history.getByRole("listitem")).toHaveCount(5);
 
-    await page.getByLabel(t.adminSearches.filters.person).selectOption({ label: "Sam Rivera (2)" });
-    await expect(page.getByText(fill(t.adminSearches.count.other, { count: 2 }))).toBeVisible();
-    const rows = history.getByRole("row");
-    await expect(rows).toHaveCount(3);
-    for (const row of await rows.all()) {
-      if ((await row.getByRole("cell").count()) > 0) await expect(row).toContainText("Sam Rivera");
-    }
+    await page.getByRole("radio", { name: /Sam Rivera/ }).click();
+    await expect(
+      page.getByText(fill(t.adminSearches.count.other, { shown: 2, count: 5 })),
+    ).toBeVisible();
+    const rows = history.getByRole("listitem");
+    await expect(rows).toHaveCount(2);
+    for (const row of await rows.all()) await expect(row).toContainText("Sam Rivera");
   });
 
   test("changing the promotional rate saves a new rate", async ({ page }) => {
     await openAs(page, ACCOUNTS.admin);
     await page.goto("/manage/pricing");
 
-    const rules = page.getByRole("table", { name: t.adminPricing.rules.heading });
-    const saverRule = rules.getByRole("row").filter({ hasText: "Saver" });
-    await saverRule.getByRole("button", { name: t.adminPricing.rules.edit }).click();
+    const saverRules = page.getByRole("button", {
+      name: /Edit rule: United · Label contains Saver/,
+    });
+    await saverRules.first().click();
     await page.getByLabel(t.adminPricing.editor.rate).fill("0.019");
     await page.getByRole("button", { name: t.adminPricing.editor.save }).click();
     await expect(page.getByText(t.adminPricing.editor.saved)).toBeVisible();
     // The new version is listed beside the one it replaces until it starts.
-    await expect(saverRule.filter({ hasText: "0.019" })).toBeVisible();
+    await expect(saverRules.filter({ hasText: "0.019" })).toBeVisible();
   });
 
   test("a rate change above 20% asks for a second confirmation", async ({ page }) => {
     await openAs(page, ACCOUNTS.admin);
     await page.goto("/manage/pricing");
 
-    const rules = page.getByRole("table", { name: t.adminPricing.rules.heading });
-    await rules
-      .getByRole("row")
-      .filter({ hasText: "Saver" })
-      .getByRole("button", { name: t.adminPricing.rules.edit })
+    await page
+      .getByRole("button", { name: /Edit rule: United · Label contains Saver/ })
+      .first()
       .click();
     await page.getByLabel(t.adminPricing.editor.rate).fill("0.03");
     await page.getByRole("button", { name: t.adminPricing.editor.save }).click();
@@ -181,7 +180,7 @@ test.describe("admin", () => {
 
     // Look inside the table: the "Action" filter above it lists the same words.
     await page.goto("/manage/audit");
-    const auditLog = page.getByRole("table", { name: t.adminAudit.title });
+    const auditLog = page.getByRole("list", { name: t.adminAudit.title });
     await expect(
       auditLog.getByText(t.common.auditActions["airline.disabled"]).first(),
     ).toBeVisible();

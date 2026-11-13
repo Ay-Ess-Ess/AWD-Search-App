@@ -1,17 +1,19 @@
 "use client";
 
 /**
- * The admin dashboard: today's numbers, the health of every airline
- * connector, the extension in this browser and the latest admin changes.
+ * The admin dashboard, as in the design: today's date, a red alert when a
+ * connector cannot read prices, four numbers, the health of every airline
+ * connector and the latest admin changes.
  */
 import { PageHeader } from "@/components/ui/page-header";
+import { formatLongDay } from "@/core/format";
 import { useCan } from "@/features/auth/auth-provider";
 import { useT } from "@/i18n";
 import { useNow } from "@/lib/use-now";
 
+import { BrokenConnectorAlert } from "./broken-connector-alert";
 import { ConnectorHealthCard } from "./connector-health-card";
 import { DashboardStats } from "./dashboard-stats";
-import { ExtensionCard } from "./extension-card";
 import { LatestChangesCard } from "./latest-changes-card";
 
 export function DashboardScreen() {
@@ -23,21 +25,13 @@ export function DashboardScreen() {
 
   return (
     <>
-      <PageHeader title={t.adminDashboard.title} description={t.adminDashboard.description} />
+      <PageHeader title={t.adminDashboard.title} description={formatLongDay(now)} />
+      <BrokenConnectorAlert now={now} />
+      <DashboardStats now={now} />
 
-      <DashboardStats />
-
-      {/* Two columns on a wide screen, one column below that. min-w-0 lets a column shrink instead of pushing the page wider. */}
-      <div className="grid items-start gap-6 xl:grid-cols-2">
-        <div className="min-w-0 space-y-6">
-          <ConnectorHealthCard now={now} />
-          <ExtensionCard />
-        </div>
-        {canViewAudit ? (
-          <div className="min-w-0">
-            <LatestChangesCard now={now} />
-          </div>
-        ) : null}
+      <div className="flex flex-wrap items-start gap-3.5">
+        <ConnectorHealthCard now={now} />
+        {canViewAudit ? <LatestChangesCard /> : null}
       </div>
     </>
   );

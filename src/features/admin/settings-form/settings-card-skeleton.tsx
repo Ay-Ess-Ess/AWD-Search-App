@@ -22,7 +22,7 @@ export function SettingsCardSkeleton({ title, fields }: { title: string; fields:
         {fieldNumbers.map((fieldNumber) => (
           <div key={fieldNumber} className="space-y-1.5">
             <Skeleton className="h-4 w-32" />
-            <Skeleton className="h-8 w-full max-w-xl" />
+            <Skeleton className="h-11 w-full max-w-xl" />
           </div>
         ))}
       </CardBody>

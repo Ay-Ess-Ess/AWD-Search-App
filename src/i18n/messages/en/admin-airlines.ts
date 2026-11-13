@@ -2,15 +2,10 @@
 export const adminAirlines = {
   title: "Airlines",
   description:
-    "Switch an airline on to show its search button, its overlay and its options. Off hides all three; saved options are kept.",
+    "Switch an airline off and it leaves the search: no search button and no overlay on its site. Past searches stay in the history.",
 
-  columns: {
-    airline: "Airline",
-    connector: "Connector",
-    health: "Health",
-    status: "Status",
-  },
-  minVersion: "minimum {version}",
+  connector: "Connector",
+  minVersion: "Needs connector {version} or newer",
   switchLabel: "{airline}: switched on",
   on: "On",
   off: "Off",

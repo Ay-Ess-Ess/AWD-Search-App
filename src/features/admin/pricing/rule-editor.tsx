@@ -7,11 +7,12 @@
  */
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { Drawer } from "@/components/ui/drawer";
 import { useToast } from "@/components/ui/toast";
 import { needsSecondConfirmation } from "@/core/pricing";
 import type { Airline, PriceRule, PriceRuleDraft } from "@/core/types";
-import { useCreateRule, useReviseRule } from "@/data/hooks";
+import { useCreateRule, useRemoveRule, useReviseRule } from "@/data/hooks";
 import { useT } from "@/i18n";
 import { useReportError } from "@/lib/use-report-error";
 import { useResetOnHide } from "@/lib/use-reset-on-hide";
@@ -37,6 +38,8 @@ export function RuleEditor({
   const reportError = useReportError();
   const createRule = useCreateRule();
   const reviseRule = useReviseRule();
+  const removeRule = useRemoveRule();
+  const [removeIsOpen, setRemoveIsOpen] = useState(false);
   // Links the "Save rule" button in the drawer's footer to the form in its body.
   const formId = useId();
 
@@ -45,15 +48,35 @@ export function RuleEditor({
   const [draftToConfirm, setDraftToConfirm] = useState<PriceRuleDraft | null>(null);
   const [confirmIsOpen, setConfirmIsOpen] = useState(false);
 
-  const isSaving = createRule.isPending || reviseRule.isPending;
+  const isSaving = createRule.isPending || reviseRule.isPending || removeRule.isPending;
+  // The default rule cannot be removed: every airline needs one.
+  const canRemove = editedRule !== null && editedRule.match.type !== "default";
 
   function close() {
     setConfirmIsOpen(false);
+    setRemoveIsOpen(false);
     onClose();
   }
 
-  // The page stays alive in the background after a navigation: do not leave the question open.
-  useResetOnHide(() => setConfirmIsOpen(false));
+  // The page stays alive in the background after a navigation: do not leave a question open.
+  useResetOnHide(() => {
+    setConfirmIsOpen(false);
+    setRemoveIsOpen(false);
+  });
+
+  function confirmRemove() {
+    if (editedRule === null) return;
+    removeRule.mutate(editedRule.lineageId, {
+      onSuccess: () => {
+        toast.show({ title: t.adminPricing.editor.removed, tone: "success" });
+        close();
+      },
+      onError: (error) => {
+        reportError(error);
+        setRemoveIsOpen(false);
+      },
+    });
+  }
 
   function handleSaved() {
     toast.show({ title: t.adminPricing.editor.saved, tone: "success" });
@@ -101,9 +124,18 @@ export function RuleEditor({
       open={open}
       onOpenChange={handleDrawerOpenChange}
       title={editedRule === null ? t.adminPricing.editor.addTitle : t.adminPricing.editor.editTitle}
-      description={t.adminPricing.editor.description}
       footer={
         <>
+          {canRemove ? (
+            <Button
+              variant="quiet-danger"
+              className="mr-auto"
+              disabled={isSaving}
+              onClick={() => setRemoveIsOpen(true)}
+            >
+              {t.adminPricing.editor.remove}
+            </Button>
+          ) : null}
           <Button onClick={close} disabled={isSaving}>
             {t.common.actions.cancel}
           </Button>
@@ -125,6 +157,21 @@ export function RuleEditor({
 
       {/* Inside the drawer on purpose: a dialog opened from within another one must be
           its child, so that Escape and the focus trap belong to the question on top. */}
+      {canRemove ? (
+        <ConfirmDialog
+          open={open && removeIsOpen}
+          onOpenChange={(nextOpen) => {
+            if (!nextOpen) setRemoveIsOpen(false);
+          }}
+          title={t.adminPricing.confirmRemove.title}
+          description={t.adminPricing.confirmRemove.body}
+          confirmLabel={t.adminPricing.confirmRemove.confirm}
+          tone="danger"
+          busy={removeRule.isPending}
+          onConfirm={confirmRemove}
+        />
+      ) : null}
+
       {editedRule !== null && draftToConfirm !== null ? (
         <LargeChangeConfirmation
           open={open && confirmIsOpen}

@@ -30,8 +30,8 @@ export interface SelectProps extends Omit<ComponentProps<"select">, "value" | "o
 }
 
 const SIZE_CLASSES: Record<"sm" | "md", string> = {
-  sm: "h-7 pl-2.5 pr-8 text-sm",
-  md: "h-8 pl-3 pr-8 text-base",
+  sm: "min-h-9 pl-3 pr-8 text-sm",
+  md: "min-h-11 pl-3 pr-8 text-base",
 };
 
 export function Select({
@@ -60,8 +60,8 @@ export function Select({
         onChange={handleChange}
         aria-invalid={showAsInvalid ? true : undefined}
         className={cn(
-          "w-full appearance-none truncate rounded-md border bg-surface text-fg disabled:cursor-not-allowed disabled:opacity-50",
-          showAsInvalid ? "border-danger" : "border-border-strong",
+          "w-full appearance-none truncate rounded-md border bg-bg font-semibold text-fg transition-colors duration-150 hover:border-fg focus:border-fg focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          showAsInvalid ? "border-warning" : "border-border",
           SIZE_CLASSES[controlSize],
         )}
       >

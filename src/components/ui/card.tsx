@@ -26,13 +26,14 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-3",
+        // The design: a small capitalised title, and the content close under it.
+        "flex flex-wrap items-start justify-between gap-3 px-4 pt-4 [&+div]:pt-2",
         className,
       )}
     >
       <div className="min-w-0">
-        <h2 className="text-base font-semibold text-fg">{title}</h2>
-        {description ? <p className="mt-0.5 text-sm text-fg-muted">{description}</p> : null}
+        <h2 className="section-title">{title}</h2>
+        {description ? <p className="mt-1 text-sm text-fg-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
     </div>

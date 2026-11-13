@@ -16,7 +16,6 @@ import { Toast as BaseToast } from "@base-ui/react/toast";
 import { CircleAlert, CircleCheck, Info, X } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 
-import { IconButton } from "@/components/ui/icon-button";
 import { useT } from "@/i18n";
 
 export interface ToastInput {
@@ -32,9 +31,9 @@ const AUTO_DISMISS_MS = 5000;
 
 /** The icon in front of the title. Its colour is the only coloured part of a toast. */
 function ToneIcon({ tone }: { tone: ToastTone }) {
-  if (tone === "success") return <CircleCheck className="size-4 text-success" aria-hidden="true" />;
+  if (tone === "success") return <CircleCheck className="size-4 text-accent" aria-hidden="true" />;
   if (tone === "danger") return <CircleAlert className="size-4 text-danger" aria-hidden="true" />;
-  return <Info className="size-4 text-fg-muted" aria-hidden="true" />;
+  return <Info className="size-4 opacity-70" aria-hidden="true" />;
 }
 
 /** Base UI stores the tone as free text, so it is narrowed back to the three tones we know. */
@@ -54,22 +53,26 @@ function ToastList() {
       toast={toast}
       // Base UI keeps toasts beyond the limit in the list and marks them
       // "limited"; hiding them is what keeps at most three on screen.
-      className="flex items-start gap-2 rounded-md border border-border-strong bg-surface py-2 pr-2 pl-3 text-fg shadow-md transition-opacity duration-150 data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0"
+      // The design: a dark bar at the bottom of the screen (ink on the page colour).
+      className="flex items-start gap-2 rounded-md bg-fg py-2.5 pr-2 pl-4 text-bg shadow-md transition-opacity duration-150 data-ending-style:opacity-0 data-limited:hidden data-starting-style:opacity-0"
     >
       <span className="flex h-5 shrink-0 items-center">
         <ToneIcon tone={readTone(toast.type)} />
       </span>
       <div className="min-w-0 flex-1 space-y-0.5">
-        <BaseToast.Title className="text-base font-medium break-words">
+        <BaseToast.Title className="text-[0.875rem] font-semibold break-words">
           {toast.title}
         </BaseToast.Title>
         {toast.description !== undefined ? (
-          <BaseToast.Description className="text-sm break-words text-fg-muted">
+          <BaseToast.Description className="text-sm break-words opacity-75">
             {toast.description}
           </BaseToast.Description>
         ) : null}
       </div>
-      <BaseToast.Close render={<IconButton label={t.ui.dismiss} size="sm" />}>
+      <BaseToast.Close
+        aria-label={t.ui.dismiss}
+        className="-my-1 grid size-7 shrink-0 place-items-center rounded-sm opacity-70 hover:opacity-100"
+      >
         <X className="size-4" aria-hidden="true" />
       </BaseToast.Close>
     </BaseToast.Root>
@@ -86,7 +89,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {/* Above dialogs and drawers (z-50), so an error raised inside one is not hidden behind it. */}
         <BaseToast.Viewport
           aria-label={t.ui.notifications}
-          className="fixed right-4 bottom-4 z-60 flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2"
+          className="fixed bottom-6 left-1/2 z-60 flex w-max max-w-[calc(100vw-1.75rem)] -translate-x-1/2 flex-col items-center gap-2"
         >
           <ToastList />
         </BaseToast.Viewport>

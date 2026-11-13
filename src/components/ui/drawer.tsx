@@ -18,7 +18,7 @@ import { useT } from "@/i18n";
 import { cn } from "@/lib/cn";
 
 const WIDTH_CLASSES: Record<"md" | "lg", string> = {
-  md: "max-w-md",
+  md: "max-w-[440px]",
   lg: "max-w-2xl",
 };
 
@@ -58,31 +58,33 @@ export function Drawer({
           <BaseDialog.Popup
             initialFocus={chooseInitialFocus}
             className={cn(
-              "flex h-full w-full flex-col border-l border-border bg-surface text-fg shadow-lg transition-transform duration-150 data-ending-style:translate-x-full data-starting-style:translate-x-full",
+              "flex h-full w-full flex-col border-l border-border bg-surface text-fg shadow-[-18px_0_48px_rgb(0_0_0/0.2)] transition-transform duration-150 data-ending-style:translate-x-full data-starting-style:translate-x-full",
               WIDTH_CLASSES[width],
             )}
           >
-            <div className="flex items-start justify-between gap-3 border-b border-border py-3 pr-3 pl-4">
-              <div className="min-w-0 space-y-1 py-0.5">
-                <BaseDialog.Title className="text-lg font-semibold">{title}</BaseDialog.Title>
+            <div className="flex items-center justify-between gap-2.5 border-b border-border px-[18px] py-3.5">
+              <div className="min-w-0 space-y-1">
+                <BaseDialog.Title className="text-lg font-extrabold">{title}</BaseDialog.Title>
                 {description !== undefined ? (
                   <BaseDialog.Description className="text-sm text-fg-muted">
                     {description}
                   </BaseDialog.Description>
                 ) : null}
               </div>
-              <BaseDialog.Close render={<IconButton label={t.ui.close} size="sm" />}>
+              <BaseDialog.Close
+                render={<IconButton label={t.ui.close} variant="secondary" size="md" />}
+              >
                 <X className="size-4" aria-hidden="true" />
               </BaseDialog.Close>
             </div>
 
             {/* The body takes all the space that is left and scrolls, which keeps the footer at the bottom. */}
-            <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto p-[18px]">
               {children}
             </div>
 
             {footer !== undefined ? (
-              <div className="flex flex-wrap justify-end gap-2 border-t border-border px-4 py-3">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border px-[18px] py-3.5">
                 {footer}
               </div>
             ) : null}

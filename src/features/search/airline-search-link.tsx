@@ -8,9 +8,8 @@
  * It is a real link, not a button that calls window.open: the browser opens
  * the tab itself, so a popup blocker never gets in the way.
  */
-import { ExternalLink } from "lucide-react";
 import type { MouseEvent, ReactNode } from "react";
-import { ExternalButtonLink, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
+import { buttonClasses, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 import type { SearchQuery } from "@/core/types";
 import { useCreateSearch } from "@/data/hooks";
 import { useReportError } from "@/lib/use-report-error";
@@ -28,11 +27,14 @@ export interface AirlineSearchLinkProps {
   query: SearchQuery | null;
   /** The full spoken label, e.g. "Search on United (opens in a new tab)". */
   label: string;
-  variant?: ButtonVariant;
+  /** A button look, or "text" for a plain link styled by `className`. */
+  variant?: ButtonVariant | "text";
   size?: ButtonSize;
   /** Called instead of opening the airline when `query` is null. */
   onIncomplete?: () => void;
-  /** The visible text. An "opens elsewhere" icon is added after it. */
+  /** Extra classes, or the whole look when `variant` is "text". */
+  className?: string;
+  /** The visible text. An arrow is added after it, as in the design. */
   children: ReactNode;
 }
 
@@ -43,6 +45,7 @@ export function AirlineSearchLink({
   variant,
   size,
   onIncomplete,
+  className,
   children,
 }: AirlineSearchLinkProps) {
   const createSearch = useCreateSearch();
@@ -72,16 +75,18 @@ export function AirlineSearchLink({
   }
 
   return (
-    <ExternalButtonLink
+    <a
       href={query === null ? NO_DESTINATION : site.buildSearchUrl(query)}
+      // "noopener noreferrer" stops the new tab from reaching back into this one.
+      target="_blank"
+      rel="noopener noreferrer"
       aria-label={label}
-      variant={variant}
-      size={size}
       onClick={handleClick}
       onAuxClick={handleAuxClick}
+      className={variant === "text" ? className : buttonClasses({ variant, size, className })}
     >
       {children}
-      <ExternalLink className="size-4" aria-hidden="true" />
-    </ExternalButtonLink>
+      <span aria-hidden="true">→</span>
+    </a>
   );
 }

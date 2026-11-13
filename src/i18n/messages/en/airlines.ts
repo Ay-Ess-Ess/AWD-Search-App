@@ -1,14 +1,15 @@
 /** Text about airlines and their connectors that several screens share. */
 export const airlines = {
   health: {
-    ok: "Reading prices",
-    error: "Cannot read the page",
-    idle: "No recent activity",
+    ok: "Finding prices",
+    error: "Cannot read prices",
+    idle: "No recent prices",
     unknown: "No data yet",
   },
-  lastOk: "Prices last found {time}",
+  switchedOff: "Switched off",
+  lastOk: "Last prices {time}",
   lastError: "Last problem {time}",
-  noReports: "The connector has not reported anything yet.",
-  noConnector: "No connector yet",
+  noReports: "no reports yet",
+  noConnector: "None",
   connectorVersion: "Connector {version}",
 };

@@ -27,7 +27,7 @@ export function EmptyState({
   return (
     <div className={cn("flex flex-col items-center px-4 py-10 text-center", className)}>
       {icon ? <div className="mb-3 text-fg-subtle">{icon}</div> : null}
-      <Heading className="text-base font-semibold text-fg">{title}</Heading>
+      <Heading className="text-base font-bold text-fg">{title}</Heading>
       {description ? (
         <div className="mt-1 max-w-md text-sm text-fg-muted">{description}</div>
       ) : null}

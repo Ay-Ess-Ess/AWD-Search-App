@@ -31,10 +31,10 @@ export function Popover({
     <BasePopover.Root open={open} onOpenChange={onOpenChange}>
       <BasePopover.Trigger render={trigger} />
       <BasePopover.Portal>
-        <BasePopover.Positioner align={align} sideOffset={6} className="z-50">
+        <BasePopover.Positioner align={align} sideOffset={8} className="z-50">
           <BasePopover.Popup
             aria-label={title}
-            className="max-w-[var(--available-width)] rounded-lg border border-border bg-surface p-3 text-fg shadow-md transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
+            className="max-w-[var(--available-width)] rounded-xl border border-border bg-surface p-4 text-fg shadow-lg transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0"
           >
             {children}
           </BasePopover.Popup>

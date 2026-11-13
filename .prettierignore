@@ -5,3 +5,5 @@ next-env.d.ts
 playwright-report
 test-results
 src/core/airports/airports.data.json
+# The Claude Design export: reference files, not code of this project.
+design

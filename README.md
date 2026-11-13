@@ -120,10 +120,16 @@ exists, the site holds demo data only and must not be treated as protected.
 
 Link formats must come from a real search on the airline's site, never from a guess.
 
+## The design
+
+The look follows the Claude Design project in `design/` (`Milepost v2.dc.html` for the search
+page, `Milepost Admin.dc.html` for the admin panel). Open those files in a browser to compare.
+Lint and Prettier skip that folder.
+
 ## Changing the look
 
-All colours, sizes and radii are tokens in `src/app/globals.css` (light and dark). Components use
-only those tokens, so restyling the product means editing that one file and, where a layout
+All colours, sizes and radii are tokens in `src/app/globals.css` (light and dark), taken from the
+design. Components use only those tokens, so restyling the product means editing that one file and, where a layout
 differs, the component in `src/components/ui`.
 
 ## Deploying to Vercel

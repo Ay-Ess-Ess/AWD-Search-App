@@ -15,8 +15,14 @@
  * and Tab leaves the field.
  */
 import { Autocomplete as BaseAutocomplete } from "@base-ui/react/autocomplete";
-import type { ReactNode } from "react";
+import type { FocusEvent, ReactNode } from "react";
 
+import {
+  FIELD_BOX_LABEL_CLASSES,
+  fieldBoxClasses,
+  POPUP_PANEL_CLASSES,
+  type ControlAppearance,
+} from "@/components/ui/field-box";
 import { useT } from "@/i18n";
 import { cn } from "@/lib/cn";
 
@@ -46,9 +52,35 @@ export interface ComboboxProps<Item> {
   "aria-invalid"?: true;
   /** A small element inside the box, before the text (an icon). */
   leading?: ReactNode;
+  /**
+   * "field" is the big search-form box with `label` inside it, as in the
+   * design. "box" is a 44px input; its label comes from a `<Field>`.
+   */
+  appearance?: ControlAppearance;
+  /** The label inside a "field" box. */
+  label?: string;
+  /** An element on the right inside a "field" box, e.g. the swap button. */
+  trailing?: ReactNode;
+  /** Items that are listed but cannot be chosen (greyed out). */
+  isItemDisabled?: (item: Item) => boolean;
+  /** The small title at the top of the list, e.g. "Matching airports". */
+  listTitle?: string;
+  /** The text at the top right of the list, e.g. "2 results". */
+  listCount?: string;
+  /** The text shown when nothing matches, in two lines: a title and a hint. */
+  emptyHint?: string;
+  /** Shows the "↑↓ move · Enter select · Esc close" line under the list. */
+  showKeyHints?: boolean;
 }
 
 const STATUS_ROW_CLASSES = "px-3 py-1.5 text-sm text-fg-muted";
+
+/** Selects the text when the field gets focus, so typing replaces the airport that was there. */
+function selectAllOnFocus(event: FocusEvent<HTMLInputElement>) {
+  const input = event.currentTarget;
+  // After the browser has placed the cursor, or it would undo the selection.
+  window.setTimeout(() => input.select(), 0);
+}
 
 export function Combobox<Item>({
   id,
@@ -69,6 +101,14 @@ export function Combobox<Item>({
   "aria-label": ariaLabel,
   "aria-invalid": ariaInvalid,
   leading,
+  appearance = "box",
+  label,
+  trailing,
+  isItemDisabled,
+  listTitle,
+  listCount,
+  emptyHint,
+  showKeyHints = false,
 }: ComboboxProps<Item>) {
   const t = useT();
 
@@ -115,53 +155,101 @@ export function Combobox<Item>({
       itemToStringValue={itemLabel}
       // Enter picks the first match without having to press Arrow Down first.
       autoHighlight
+      // Clicking into the field shows the list again (the design opens it on focus).
+      openOnInputClick
       onOpenChange={handleOpenChange}
       disabled={disabled}
     >
       {/*
-        The box around the input carries the border, and the focus outline is
-        drawn around it too: the `leading` icon sits inside the box, so an
-        outline around only the text part would look broken.
+        The box around the input carries the border, and shows the focus with
+        an ink border (the design's focus style): the label, the icon and the
+        swap button sit inside the box.
       */}
-      <BaseAutocomplete.InputGroup
-        className={cn(
-          "flex h-8 w-full items-center gap-2 rounded-md border bg-surface px-3 text-base text-fg has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-focus",
-          showAsInvalid ? "border-danger" : "border-border-strong",
-          disabled && "cursor-not-allowed opacity-50",
-        )}
-      >
-        {leading !== undefined ? (
-          <span className="flex shrink-0 items-center text-sm text-fg-muted">{leading}</span>
-        ) : null}
-        <BaseAutocomplete.Input
-          id={id}
-          placeholder={placeholder}
-          aria-label={ariaLabel}
-          aria-describedby={ariaDescribedBy}
-          aria-invalid={showAsInvalid ? true : undefined}
-          className="h-full min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:text-fg-subtle disabled:cursor-not-allowed"
-        />
-      </BaseAutocomplete.InputGroup>
+      {appearance === "field" ? (
+        <BaseAutocomplete.InputGroup
+          className={cn(
+            fieldBoxClasses({ invalid: showAsInvalid }),
+            "has-[:focus]:border-fg",
+            disabled && "cursor-not-allowed opacity-50",
+          )}
+        >
+          {label !== undefined ? (
+            <label htmlFor={id} className={FIELD_BOX_LABEL_CLASSES}>
+              {label}
+            </label>
+          ) : null}
+          <BaseAutocomplete.Input
+            id={id}
+            placeholder={placeholder}
+            aria-label={ariaLabel}
+            aria-describedby={ariaDescribedBy}
+            aria-invalid={showAsInvalid ? true : undefined}
+            onFocus={selectAllOnFocus}
+            className={cn(
+              "w-full bg-transparent pt-[3px] text-lg leading-snug font-bold text-fg outline-none placeholder:font-semibold placeholder:text-fg-muted disabled:cursor-not-allowed",
+              trailing !== undefined && "pr-11",
+            )}
+          />
+          {trailing}
+        </BaseAutocomplete.InputGroup>
+      ) : (
+        <BaseAutocomplete.InputGroup
+          className={cn(
+            "flex min-h-11 w-full items-center gap-2 rounded-md border bg-bg px-3 text-base font-semibold text-fg transition-colors duration-150 has-[:focus]:border-fg",
+            showAsInvalid ? "border-warning" : "border-border",
+            disabled && "cursor-not-allowed opacity-50",
+          )}
+        >
+          {leading !== undefined ? (
+            <span className="flex shrink-0 items-center text-sm text-fg-muted">{leading}</span>
+          ) : null}
+          <BaseAutocomplete.Input
+            id={id}
+            placeholder={placeholder}
+            aria-label={ariaLabel}
+            aria-describedby={ariaDescribedBy}
+            aria-invalid={showAsInvalid ? true : undefined}
+            className="h-full min-h-10 min-w-0 flex-1 bg-transparent text-fg outline-none placeholder:font-medium placeholder:text-fg-subtle disabled:cursor-not-allowed"
+          />
+        </BaseAutocomplete.InputGroup>
+      )}
 
       <BaseAutocomplete.Portal>
-        <BaseAutocomplete.Positioner align="start" sideOffset={4} className="z-50">
+        <BaseAutocomplete.Positioner align="start" sideOffset={8} className="z-50">
           <BaseAutocomplete.Popup
             aria-busy={loading ? true : undefined}
             className={cn(
-              "w-[var(--anchor-width)] max-w-[var(--available-width)] rounded-md border border-border bg-surface text-fg shadow-md",
+              POPUP_PANEL_CLASSES,
+              "w-[max(var(--anchor-width),340px)] max-w-[calc(100vw-28px)] overflow-hidden",
               // A safety net for the rare case where the content disappears
               // while the popup is open (the text is replaced by spaces).
               !popupHasContent && "hidden",
             )}
           >
-            <div className="max-h-72 overflow-y-auto py-1">
+            {listTitle !== undefined ? (
+              <div
+                aria-hidden="true"
+                className="label-caps flex justify-between gap-2.5 border-b border-border px-3.5 py-2.5"
+              >
+                <span>{listTitle}</span>
+                <span>{listCount}</span>
+              </div>
+            ) : null}
+            <div className="max-h-[300px] overflow-y-auto p-1.5">
               {/* Status and Empty stay mounted and only their content changes: that is how screen readers notice the change. */}
               <BaseAutocomplete.Status>
                 {loading ? <div className={STATUS_ROW_CLASSES}>{t.ui.loading}</div> : null}
               </BaseAutocomplete.Status>
               <BaseAutocomplete.Empty>
                 {showEmptyText ? (
-                  <div className={STATUS_ROW_CLASSES}>{emptyText ?? t.ui.noMatches}</div>
+                  emptyHint !== undefined ? (
+                    <div className="px-3 py-[22px] text-center">
+                      <div className="font-bold">{emptyText ?? t.ui.noMatches}</div>
+                      <div className="mt-0.5 text-sm text-fg-muted">{emptyHint}</div>
+                    </div>
+                  ) : (
+                    <div className={STATUS_ROW_CLASSES}>{emptyText ?? t.ui.noMatches}</div>
+                  )
                 ) : null}
               </BaseAutocomplete.Empty>
               <BaseAutocomplete.List>
@@ -169,6 +257,7 @@ export function Combobox<Item>({
                   <BaseAutocomplete.Item
                     key={itemKey(item)}
                     value={item}
+                    disabled={isItemDisabled?.(item) ?? false}
                     // Runs for a mouse click and for Enter on the highlighted
                     // item. Base UI then writes the item's label into the input.
                     onClick={() => onValueChange(item)}
@@ -178,13 +267,29 @@ export function Combobox<Item>({
                     // value while the input shows the new label. Switching
                     // it off leaves the plain click as the only mouse gesture.
                     onMouseUp={(event) => event.preventBaseUIHandler()}
-                    className="cursor-default px-3 py-1.5 text-base select-none data-highlighted:bg-accent-soft"
+                    className="group cursor-pointer rounded-md px-2 py-[7px] text-base select-none data-disabled:cursor-not-allowed data-disabled:opacity-45 data-highlighted:bg-sunken"
                   >
                     {renderItem !== undefined ? renderItem(item) : itemLabel(item)}
                   </BaseAutocomplete.Item>
                 )}
               </BaseAutocomplete.List>
             </div>
+            {showKeyHints ? (
+              <div
+                aria-hidden="true"
+                className="flex flex-wrap gap-3.5 border-t border-border px-3.5 py-2 text-xs text-fg-muted"
+              >
+                <span>
+                  <b className="text-fg">↑↓</b> {t.ui.keys.move}
+                </span>
+                <span>
+                  <b className="text-fg">Enter</b> {t.ui.keys.select}
+                </span>
+                <span>
+                  <b className="text-fg">Esc</b> {t.ui.keys.close}
+                </span>
+              </div>
+            ) : null}
           </BaseAutocomplete.Popup>
         </BaseAutocomplete.Positioner>
       </BaseAutocomplete.Portal>

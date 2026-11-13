@@ -5,7 +5,6 @@
  * that is asked before the latest change to a rule is undone.
  */
 import { useState } from "react";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
@@ -36,13 +35,13 @@ function HistorySkeleton() {
   const t = useT();
 
   return (
-    <CardBody className="space-y-3">
+    <div className="space-y-3 border-t border-border pt-3">
       {/* The grey bars are hidden from screen readers, so this line tells them about the wait. */}
       <VisuallyHidden role="status">{t.common.states.loading}</VisuallyHidden>
       {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-        <Skeleton key={index} className="h-5 w-full" />
+        <Skeleton key={index} className="h-10 w-full" />
       ))}
-    </CardBody>
+    </div>
   );
 }
 
@@ -103,7 +102,11 @@ export function HistoryCard({
 
     const entries = buildRuleHistory(rules, audit.data);
     if (entries.length === 0) {
-      return <p className="p-4 text-sm text-fg-muted">{t.adminPricing.history.empty}</p>;
+      return (
+        <p className="border-t border-border py-2.5 text-fg-muted">
+          {t.adminPricing.history.empty}
+        </p>
+      );
     }
 
     // An airline must keep its default rule, so an undo that would take it
@@ -128,14 +131,10 @@ export function HistoryCard({
   }
 
   return (
-    <Card>
-      <CardHeader title={t.adminPricing.history.heading} />
+    <section className="min-w-0 flex-[1_1_320px] rounded-lg border border-border bg-surface p-4">
+      <h2 className="section-title mb-1.5">{t.adminPricing.history.heading}</h2>
       {/* When a later reload fails, the history that arrived earlier stays on screen under this message. */}
-      {loadFailed ? (
-        <CardBody>
-          <LoadError error={team.error ?? audit.error} onRetry={retry} />
-        </CardBody>
-      ) : null}
+      {loadFailed ? <LoadError error={team.error ?? audit.error} onRetry={retry} /> : null}
       {renderContent()}
 
       <ConfirmDialog
@@ -149,6 +148,6 @@ export function HistoryCard({
         busy={undoChange.isPending}
         onConfirm={confirmUndo}
       />
-    </Card>
+    </section>
   );
 }

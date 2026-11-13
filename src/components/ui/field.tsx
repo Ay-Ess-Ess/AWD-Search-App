@@ -49,7 +49,7 @@ export function Field({ label, hint, error, hideLabel = false, className, childr
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
-      <label htmlFor={controlId} className={hideLabel ? "sr-only" : "text-sm font-medium text-fg"}>
+      <label htmlFor={controlId} className={hideLabel ? "sr-only" : "label-caps"}>
         {label}
       </label>
       {children(control)}
@@ -59,7 +59,7 @@ export function Field({ label, hint, error, hideLabel = false, className, childr
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} role="alert" className="text-sm text-danger">
+        <p id={errorId} role="alert" className="text-sm font-semibold text-warning">
           {error}
         </p>
       ) : null}

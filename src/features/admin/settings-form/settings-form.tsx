@@ -22,7 +22,7 @@ export function SettingsForm({ draft, children }: { draft: SettingsDraft; childr
   return (
     // noValidate: the form shows its own messages under each field, so the
     // browser's pop-up bubbles (for the link and the number) stay off.
-    <form noValidate onSubmit={handleSubmit} className="space-y-6">
+    <form noValidate onSubmit={handleSubmit} className="grid gap-3.5">
       {children}
     </form>
   );

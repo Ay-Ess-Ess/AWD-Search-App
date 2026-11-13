@@ -10,8 +10,16 @@ import Link from "next/link";
 
 import { cn } from "@/lib/cn";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSize = "sm" | "md";
+/**
+ * - primary:   the lime call to action ("Save rule", "Search on United")
+ * - secondary: an outlined button on a white panel ("Cancel", "Undo")
+ * - pill:      the round buttons of the top bar ("← Search site", "◐ Dark")
+ * - ghost:     no border until hovered
+ * - danger:    a red confirm button ("Remove", "Switch off")
+ * - quiet-danger: red text without a box ("Delete rule")
+ */
+export type ButtonVariant = "primary" | "secondary" | "pill" | "ghost" | "danger" | "quiet-danger";
+export type ButtonSize = "sm" | "md" | "lg";
 
 export interface ButtonProps extends ComponentProps<"button"> {
   variant?: ButtonVariant;
@@ -23,22 +31,26 @@ export interface ButtonProps extends ComponentProps<"button"> {
 }
 
 const BASE_CLASSES =
-  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border font-medium whitespace-nowrap select-none transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border whitespace-nowrap select-none transition-[color,background-color,border-color,filter] duration-150 disabled:cursor-not-allowed disabled:opacity-45";
 
 // Every variant has a border (sometimes transparent) so all buttons are the
 // same height and line up in a row.
 // The hover colour is behind "not-disabled:" so a disabled button does not
 // light up under the pointer. Links are never disabled, so they always get it.
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
-  primary: "border-transparent bg-accent text-on-accent not-disabled:hover:bg-accent-hover",
-  secondary: "border-border-strong bg-surface text-fg not-disabled:hover:bg-sunken",
-  ghost: "border-transparent bg-transparent text-fg not-disabled:hover:bg-sunken",
-  danger: "border-border-strong bg-surface text-danger not-disabled:hover:bg-danger-soft",
+  primary:
+    "border-transparent bg-accent font-extrabold text-on-accent not-disabled:hover:bg-accent-hover not-disabled:active:translate-y-px",
+  secondary: "border-border bg-surface font-semibold text-fg not-disabled:hover:border-fg",
+  pill: "rounded-full border-border bg-surface font-semibold text-fg not-disabled:hover:border-fg",
+  ghost: "border-transparent bg-transparent font-semibold text-fg not-disabled:hover:bg-sunken",
+  danger: "border-transparent bg-danger font-extrabold text-surface not-disabled:hover:opacity-90",
+  "quiet-danger": "border-transparent bg-transparent px-1.5 font-extrabold text-danger",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: "h-7 px-2.5 text-sm",
-  md: "h-8 px-3 text-base",
+  sm: "min-h-9 px-3 text-sm",
+  md: "min-h-11 px-4 text-[0.875rem]",
+  lg: "min-h-13 px-6 text-base",
 };
 
 /** The class names of a button. Use it to make another element look like one. */

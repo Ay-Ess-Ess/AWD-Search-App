@@ -6,7 +6,6 @@
  * the admin panel (Search history).
  */
 import { useId } from "react";
-import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
 import type { Airline, IsoDate, Search } from "@/core/types";
@@ -57,11 +56,7 @@ export function RecentSearches({ now, today, onUseAgain }: RecentSearchesProps) 
 
     const error = searches.error ?? airlines.error;
     if (error !== null) {
-      return (
-        <div className="p-4">
-          <LoadError error={error} onRetry={retry} />
-        </div>
-      );
+      return <LoadError error={error} onRetry={retry} />;
     }
 
     return <RecentSearchesSkeleton />;
@@ -69,14 +64,12 @@ export function RecentSearches({ now, today, onUseAgain }: RecentSearchesProps) 
 
   return (
     // The section is named by its heading, so screen readers list it as a region.
-    <Card aria-labelledby={headingId}>
-      <div className="border-b border-border px-4 py-3">
-        <h2 id={headingId} className="text-base font-semibold text-fg">
-          {t.search.recent.heading}
-        </h2>
-      </div>
+    <section aria-labelledby={headingId} className="mt-[clamp(30px,5vw,52px)]">
+      <h2 id={headingId} className="section-title mb-2.5">
+        {t.search.recent.heading}
+      </h2>
       {renderContent()}
-    </Card>
+    </section>
   );
 }
 
@@ -95,11 +88,15 @@ function RecentSearchList({
 
   const recent = ownRecentSearches(searches, user.id);
   if (recent.length === 0) {
-    return <p className="px-4 py-6 text-sm text-fg-muted">{t.search.recent.empty}</p>;
+    return (
+      <p className="rounded-field border border-dashed border-border px-3.5 py-5 text-sm text-fg-muted">
+        {t.search.recent.empty}
+      </p>
+    );
   }
 
   return (
-    <ul className="divide-y divide-border">
+    <ul className="grid gap-2 min-[760px]:grid-cols-2">
       {recent.map((search) => {
         // The airline can be gone (deleted) or switched off since the search was run.
         const airline = airlines.find((candidate) => candidate.id === search.airlineId);
@@ -119,21 +116,15 @@ function RecentSearchList({
   );
 }
 
-/** Grey blocks in the shape of the rows: two lines of text and the buttons. */
+/** Grey blocks in the shape of the cards. */
 function RecentSearchesSkeleton() {
   const t = useT();
 
   return (
-    <div className="divide-y divide-border">
+    <div className="grid gap-2 min-[760px]:grid-cols-2">
       <VisuallyHidden role="status">{t.common.states.loading}</VisuallyHidden>
       {SKELETON_ROWS.map((row) => (
-        <div key={row} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <div className="min-w-0 flex-1 basis-72 space-y-1.5">
-            <Skeleton className="h-5 w-48" />
-            <Skeleton className="h-4 w-72 max-w-full" />
-          </div>
-          <Skeleton className="h-7 w-44" />
-        </div>
+        <Skeleton key={row} className="h-[62px] w-full rounded-field" />
       ))}
     </div>
   );

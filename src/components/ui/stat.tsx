@@ -1,8 +1,10 @@
 /**
- * One number on a dashboard: a small label, the value in large digits of
- * equal width, and an optional line of context under it.
+ * One number on a dashboard, in its own tile: a small label, the value in
+ * large monospaced digits, and an optional line of context under it.
  */
 import type { ReactNode } from "react";
+
+import { cn } from "@/lib/cn";
 
 export function Stat({
   label,
@@ -16,10 +18,12 @@ export function Stat({
   className?: string;
 }) {
   return (
-    <div className={className}>
-      <div className="text-xs font-medium text-fg-muted">{label}</div>
-      <div className="mt-1 text-2xl font-semibold text-fg tabular-nums">{value}</div>
-      {hint ? <div className="mt-0.5 text-sm text-fg-muted">{hint}</div> : null}
+    <div className={cn("rounded-lg border border-border bg-surface px-4 py-3.5", className)}>
+      <div className="label-caps">{label}</div>
+      <div className="mt-1 font-mono text-[clamp(1.5rem,3vw,1.875rem)] leading-tight font-bold tracking-[-0.04em] text-fg">
+        {value}
+      </div>
+      {hint ? <div className="text-sm text-fg-muted">{hint}</div> : null}
     </div>
   );
 }

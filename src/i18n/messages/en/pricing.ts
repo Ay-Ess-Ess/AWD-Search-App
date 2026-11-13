@@ -14,9 +14,9 @@ export const pricing = {
     label: "Label contains {labels}",
   },
   rounding: {
-    "0.01": "Nearest 0.01",
-    "1": "Nearest 1",
-    "5": "Nearest 5",
-    "10": "Nearest 10",
+    "0.01": "To the cent",
+    "1": "To the dollar",
+    "5": "To the nearest 5",
+    "10": "To the nearest 10",
   },
 };

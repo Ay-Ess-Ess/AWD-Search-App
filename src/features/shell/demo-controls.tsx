@@ -1,10 +1,10 @@
 "use client";
 
 import { FlaskConical } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Dropdown } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Popover } from "@/components/ui/popover";
-import { Select } from "@/components/ui/select";
 import { useToast } from "@/components/ui/toast";
 import type { ExtensionState } from "@/core/types";
 import { useDemoReset, useDemoSetExtensionState, useExtensionStatus } from "@/data/hooks";
@@ -21,9 +21,10 @@ const EXTENSION_STATES: readonly ExtensionState[] = [
 ];
 
 /**
- * Shown only while the site runs on demo data. It lets you look at the
- * product as another role, pretend the extension is in another state, and
- * start over. None of this exists once the real backend is connected.
+ * Shown only while the site runs on demo data. The pill names the person the
+ * site is showing (there is no sign-in page yet); its panel switches to
+ * another person, pretends the extension is in another state, and starts
+ * over. None of this exists once the real backend is connected.
  */
 export function DemoControls() {
   const t = useT();
@@ -61,25 +62,30 @@ export function DemoControls() {
       trigger={
         <button
           type="button"
-          className="flex h-7 items-center gap-1.5 rounded-md bg-warning-soft px-2 text-xs font-medium text-warning hover:brightness-95"
+          aria-label={`${t.common.demo.badge}: ${user.name}`}
+          className={buttonClasses({ variant: "pill", size: "sm", className: "max-w-56" })}
         >
-          <FlaskConical className="size-3.5" aria-hidden="true" />
-          {t.common.demo.badge}
+          <FlaskConical className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
+          <span className="truncate">{user.name}</span>
         </button>
       }
     >
-      <div className="w-72 space-y-4">
-        <p className="text-sm text-fg-muted">{t.common.demo.explanation}</p>
+      <div className="grid w-72 gap-4">
+        <div>
+          <div className="font-extrabold">{t.common.demo.badge}</div>
+          <p className="mt-0.5 text-sm text-fg-muted">{t.common.demo.explanation}</p>
+        </div>
 
         <Field label={t.common.demo.role}>
           {(control) => (
-            <Select
+            <Dropdown
               {...control}
               value={user.email}
               onValueChange={viewAs}
               options={DEMO_ACCOUNTS.map((account) => ({
                 value: account.email,
-                label: `${account.name} · ${t.common.roles[account.role]}`,
+                label: account.name,
+                description: t.common.roles[account.role],
               }))}
             />
           )}
@@ -87,7 +93,7 @@ export function DemoControls() {
 
         <Field label={t.common.demo.extension}>
           {(control) => (
-            <Select
+            <Dropdown
               {...control}
               value={extension.data?.state ?? "ready"}
               onValueChange={chooseExtensionState}

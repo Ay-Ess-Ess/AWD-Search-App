@@ -7,8 +7,22 @@
 import { toIsoDate } from "@/core/format";
 import type { AuditAction, AuditEntry, Id, IsoDate, User } from "@/core/types";
 
+/** The areas of the admin panel a change belongs to: the chips above the log. */
+export const AUDIT_AREAS = ["pricing", "airlines", "team", "settings"] as const;
+export type AuditArea = (typeof AUDIT_AREAS)[number];
+
+/** Which area an action belongs to. */
+export function auditArea(action: AuditAction): AuditArea {
+  if (action.startsWith("rule.")) return "pricing";
+  if (action.startsWith("airline.")) return "airlines";
+  if (action.startsWith("team.")) return "team";
+  return "settings";
+}
+
 /** What the admin chose. `null` and "" mean: this filter is not in use. */
 export interface AuditFilters {
+  /** The area chip that is chosen, or null for "All". */
+  area: AuditArea | null;
   action: AuditAction | null;
   userId: Id | null;
   /** Free text, looked for in the target, the old value and the new value. */
@@ -20,6 +34,7 @@ export interface AuditFilters {
 }
 
 export const NO_FILTERS: AuditFilters = {
+  area: null,
   action: null,
   userId: null,
   search: "",
@@ -30,6 +45,7 @@ export const NO_FILTERS: AuditFilters = {
 /** True when at least one filter narrows the list. */
 export function hasActiveFilters(filters: AuditFilters): boolean {
   return (
+    filters.area !== null ||
     filters.action !== null ||
     filters.userId !== null ||
     filters.search.trim() !== "" ||
@@ -42,13 +58,19 @@ function containsText(value: string | null, lowerCaseNeedle: string): boolean {
   return value !== null && value.toLowerCase().includes(lowerCaseNeedle);
 }
 
-function matchesSearch(entry: AuditEntry, search: string): boolean {
+function matchesSearch(
+  entry: AuditEntry,
+  search: string,
+  namesByUserId: ReadonlyMap<Id, string>,
+): boolean {
   const needle = search.trim().toLowerCase();
   if (needle === "") return true;
   return (
     containsText(entry.target, needle) ||
     containsText(entry.oldValue, needle) ||
-    containsText(entry.newValue, needle)
+    containsText(entry.newValue, needle) ||
+    // "Search changes or people": the name of who made the change counts too.
+    containsText(namesByUserId.get(entry.userId) ?? null, needle)
   );
 }
 
@@ -67,11 +89,13 @@ function matchesDates(entry: AuditEntry, dateFrom: string, dateTo: string): bool
 export function filterAuditEntries(
   entries: readonly AuditEntry[],
   filters: AuditFilters,
+  namesByUserId: ReadonlyMap<Id, string> = new Map(),
 ): AuditEntry[] {
   return entries.filter((entry) => {
+    if (filters.area !== null && auditArea(entry.action) !== filters.area) return false;
     if (filters.action !== null && entry.action !== filters.action) return false;
     if (filters.userId !== null && entry.userId !== filters.userId) return false;
-    if (!matchesSearch(entry, filters.search)) return false;
+    if (!matchesSearch(entry, filters.search, namesByUserId)) return false;
     return matchesDates(entry, filters.dateFrom, filters.dateTo);
   });
 }

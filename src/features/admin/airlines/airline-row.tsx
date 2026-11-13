@@ -1,13 +1,12 @@
 "use client";
 
 /**
- * One airline in the table on the Airlines page: its name, its connector,
- * the connector's health and the switch that turns the airline on or off.
+ * One airline on the Airlines page, as in the design: its name, the health
+ * of its connector, the connector version, and "On"/"Off" with the large
+ * switch that turns the airline on or off for the whole team.
  */
 import { useId } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
-import { Td, Tr } from "@/components/ui/table";
 import { getAirlineSite } from "@/core/airlines";
 import type { Airline } from "@/core/types";
 import { ConnectorHealthLight } from "@/features/shared/connector-health";
@@ -36,33 +35,31 @@ export function AirlineRow({
   const cannotSwitchOn = site === null && !airline.enabled;
 
   return (
-    <Tr>
-      <Td>
-        <div className="text-lg font-medium text-fg">{airline.name}</div>
-        <div className="font-mono text-xs text-fg-muted">{airline.code}</div>
-      </Td>
+    <li className="-mt-px flex flex-wrap items-center gap-x-[18px] gap-y-2.5 border-t border-border px-4 py-3.5 min-[860px]:grid min-[860px]:grid-cols-[minmax(0,1.1fr)_minmax(0,1.4fr)_96px_200px]">
+      <div className="min-w-0 flex-[1.2_1_170px]">
+        <div className="text-base font-extrabold">{airline.name}</div>
+        <div className="text-sm text-fg-muted">
+          {fill(t.adminAirlines.minVersion, { version: airline.connectorMinVersion })}
+        </div>
+      </div>
 
-      <Td>
-        {site !== null ? (
-          <>
-            <div className="whitespace-nowrap">
-              {fill(t.airlines.connectorVersion, { version: site.version })}
-            </div>
-            <div className="text-xs whitespace-nowrap text-fg-muted">
-              {fill(t.adminAirlines.minVersion, { version: airline.connectorMinVersion })}
-            </div>
-          </>
-        ) : (
-          <Badge tone="neutral">{t.airlines.noConnector}</Badge>
-        )}
-      </Td>
-
-      <Td>
+      <div className="min-w-0 flex-[1.5_1_210px]">
         <ConnectorHealthLight airline={airline} now={now} t={t} />
-      </Td>
+      </div>
 
-      <Td>
-        <div className="flex items-center gap-3">
+      <div className="flex-[0_0_96px]">
+        <div className="label-caps">{t.adminAirlines.connector}</div>
+        <div className="font-mono text-[0.875rem] font-medium">
+          {site !== null ? `v${site.version}` : t.airlines.noConnector}
+        </div>
+      </div>
+
+      <div className="ml-auto">
+        <div className="flex items-center justify-end gap-2">
+          {/* The word repeats what the switch already tells a screen reader, so it is for the eye only. */}
+          <span aria-hidden="true" className="min-w-6 text-right text-sm font-extrabold">
+            {airline.enabled ? t.adminAirlines.on : t.adminAirlines.off}
+          </span>
           <Switch
             size="lg"
             checked={airline.enabled}
@@ -71,17 +68,13 @@ export function AirlineRow({
             describedBy={site === null ? hintId : undefined}
             disabled={switchesLocked || cannotSwitchOn}
           />
-          {/* The word repeats what the switch already tells a screen reader, so it is for the eye only. */}
-          <span aria-hidden="true" className="text-base font-medium text-fg">
-            {airline.enabled ? t.adminAirlines.on : t.adminAirlines.off}
-          </span>
         </div>
         {site === null ? (
-          <p id={hintId} className="mt-1.5 max-w-64 text-xs text-fg-muted">
+          <p id={hintId} className="mt-1.5 max-w-64 text-right text-xs text-fg-muted">
             {t.adminAirlines.noConnectorHint}
           </p>
         ) : null}
-      </Td>
-    </Tr>
+      </div>
+    </li>
   );
 }

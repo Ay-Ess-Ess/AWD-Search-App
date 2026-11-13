@@ -2,17 +2,8 @@
 export const adminTeam = {
   title: "Team",
   description:
-    "Who can use the tool. Members search and see their own recent searches; admins also manage this panel and see everyone's search history; the owner also manages roles.",
+    "Owners and admins can open this panel and see everyone's searches. Members can only search.",
 
-  invite: "Invite person",
-  columns: {
-    name: "Name",
-    email: "Email",
-    role: "Role",
-    status: "Status",
-    joined: "Added",
-    actions: "Actions",
-  },
   you: "You",
   roleFor: "Role of {name}",
   resetPassword: "Reset password",
@@ -21,14 +12,15 @@ export const adminTeam = {
   resetPasswordFor: "Reset password of {name}",
   removeFor: "Remove {name}",
 
-  inviteDialog: {
+  invite: {
+    /** The name of the invite box, read out by screen readers. */
     title: "Invite a person",
-    description:
-      "They get the role you choose and appear as Invited until they sign in for the first time.",
     name: "Name",
-    email: "Email",
+    namePlaceholder: "Full name",
+    email: "Invite by email",
+    emailPlaceholder: "name@company.com",
     role: "Role",
-    submit: "Send invitation",
+    submit: "Send invite",
     done: "{email} was invited.",
     exists: "Somebody with this email is already on the team.",
     adminNeedsOwner: "Only the owner can invite an admin.",

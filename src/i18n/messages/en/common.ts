@@ -14,7 +14,7 @@ export const common = {
   manage: {
     /** Printed after the product name in the admin top bar: "Milepost Admin". */
     suffix: "Admin",
-    toSearch: "Back to Search",
+    toSearch: "Search site",
   },
 
   adminNav: {
@@ -26,17 +26,12 @@ export const common = {
     team: "Team",
     extension: "Extension",
     audit: "Audit log",
-    wideScreenHint: "The admin panel is built for a wide screen.",
   },
 
   adminAccess: {
     title: "Admins only",
     body: "Your role does not include the admin panel.",
     action: "Back to Search",
-  },
-
-  account: {
-    menu: "Account",
   },
 
   /** Shown when no session could be started. */
@@ -51,6 +46,7 @@ export const common = {
     system: "System",
     light: "Light",
     dark: "Dark",
+    switchTo: { light: "Switch to the light theme", dark: "Switch to the dark theme" },
   },
 
   cabins: {

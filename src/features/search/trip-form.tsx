@@ -1,34 +1,28 @@
 "use client";
 
 /**
- * Block A of the Search page: the trip form (From, To, date, cabin and
- * passengers). It only shows and edits the values; the screen owns them and
- * decides when the errors become visible.
+ * The search panel of the Search page, as in the design: the flight title
+ * and the travellers stepper on top, then the four field boxes (From, To,
+ * Date, Cabin), then the extension state and the airline buttons, and one
+ * line that says what is missing. It only shows and edits the values; the
+ * screen owns them and decides when the errors become visible.
  */
-import { ArrowLeftRight, PlaneLanding, PlaneTakeoff } from "lucide-react";
-import type { Dispatch, RefObject } from "react";
-import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Field } from "@/components/ui/field";
-import { IconButton } from "@/components/ui/icon-button";
-import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import { useId, type Dispatch, type ReactNode, type RefObject } from "react";
+import { DatePicker } from "@/components/ui/date-picker";
+import { Dropdown } from "@/components/ui/dropdown";
 import { CABINS, type IsoDate } from "@/core/types";
 import { LoadError } from "@/features/shell/load-error";
-import { useT } from "@/i18n";
+import { fill, useT } from "@/i18n";
 import { AirportField } from "./airport-field";
-import type {
-  TripFieldErrors,
-  TripFieldName,
-  TripFormAction,
-  TripFormValues,
+import { PassengerStepper } from "./passenger-stepper";
+import {
+  TRIP_FIELDS,
+  type TripFieldErrors,
+  type TripFieldName,
+  type TripFormAction,
+  type TripFormValues,
 } from "./trip-form-state";
 import { useAirports } from "./use-airports";
-
-/** The choices of the Passengers dropdown: "1" to "9". */
-const PASSENGER_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((count) => ({
-  value: String(count),
-  label: String(count),
-}));
 
 export interface TripFormProps {
   values: TripFormValues;
@@ -39,17 +33,39 @@ export interface TripFormProps {
   today: IsoDate;
   /** Lets the screen move focus into the form (see focus-trip-form.ts). */
   fieldsRef: RefObject<HTMLDivElement | null>;
+  /** The bottom row: the extension state and the airline buttons. */
+  actions: ReactNode;
 }
 
-export function TripForm({ values, dispatch, errors, today, fieldsRef }: TripFormProps) {
+export function TripForm({ values, dispatch, errors, today, fieldsRef, actions }: TripFormProps) {
   const t = useT();
   const airports = useAirports();
   const airportList = airports.data ?? [];
+  const errorId = useId();
+  const fromId = useId();
+  const toId = useId();
+  const dateId = useId();
+  const cabinId = useId();
 
-  function errorText(field: TripFieldName): string | undefined {
-    const messageKey = errors[field];
-    return messageKey === undefined ? undefined : t.common.validation[messageKey];
-  }
+  const fieldLabels: Record<TripFieldName, string> = {
+    origin: t.search.form.from,
+    destination: t.search.form.to,
+    date: t.search.form.date,
+    cabin: t.search.form.cabin,
+    passengers: t.search.form.passengers,
+  };
+
+  // The design has one line of errors under the form. It names the first
+  // field that needs attention; the boxes of all of them get a warning border.
+  const firstError = TRIP_FIELDS.find((field) => errors[field] !== undefined);
+  const firstMessageKey = firstError === undefined ? undefined : errors[firstError];
+  const errorText =
+    firstError === undefined || firstMessageKey === undefined
+      ? null
+      : fill(t.search.form.fieldError, {
+          field: fieldLabels[firstError],
+          message: t.common.validation[firstMessageKey],
+        });
 
   function chooseCabin(value: string) {
     const cabin = CABINS.find((option) => option === value);
@@ -57,107 +73,107 @@ export function TripForm({ values, dispatch, errors, today, fieldsRef }: TripFor
   }
 
   return (
-    <Card>
-      <CardHeader title={t.search.form.heading} />
-      <CardBody className="space-y-3">
-        {airports.isError ? (
-          <LoadError error={airports.error} onRetry={() => airports.refetch()} />
-        ) : null}
+    <section
+      aria-label={t.search.form.heading}
+      className="mt-[26px] grid gap-3.5 rounded-panel border border-border bg-surface p-[clamp(12px,2vw,18px)]"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+        <h2 className="text-xs font-extrabold tracking-[0.08em] uppercase">
+          {t.search.form.flightTitle}
+        </h2>
+        <PassengerStepper
+          value={values.passengers}
+          onChange={(passengers) => dispatch({ type: "passengersChanged", passengers })}
+        />
+      </div>
 
-        <div ref={fieldsRef} className="grid gap-3 lg:grid-cols-2">
-          {/* From and To sit side by side; on a phone they stack, with the swap button between them. */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
-            <AirportField
-              label={t.search.form.from}
-              className="min-w-0 sm:flex-1"
-              choice={values.origin}
-              airports={airportList}
-              airportsLoading={airports.isPending}
-              error={errorText("origin")}
-              icon={<PlaneTakeoff className="size-4" aria-hidden="true" />}
-              onTextChange={(text) =>
-                dispatch({ type: "airportTextChanged", field: "origin", text })
-              }
-              onAirportChange={(airport) =>
-                dispatch({ type: "airportChanged", field: "origin", airport })
-              }
-            />
-            {/* The top margin (the height of a field label) lines the button up with the two inputs. */}
-            <IconButton
-              label={t.search.form.swap}
-              variant="secondary"
-              className="self-center sm:mt-5.5 sm:self-start"
+      {airports.isError ? (
+        <LoadError error={airports.error} onRetry={() => airports.refetch()} />
+      ) : null}
+
+      {/* Four boxes side by side on a wide screen, two by two on a tablet, one under the other on a phone. */}
+      <div ref={fieldsRef} className="grid gap-2 min-[560px]:grid-cols-2 min-[960px]:grid-cols-4">
+        <AirportField
+          id={fromId}
+          label={t.search.form.from}
+          choice={values.origin}
+          otherAirport={values.destination.airport}
+          otherTag={t.search.form.tagDestination}
+          airports={airportList}
+          airportsLoading={airports.isPending}
+          invalid={errors.origin !== undefined}
+          errorId={errorId}
+          onTextChange={(text) => dispatch({ type: "airportTextChanged", field: "origin", text })}
+          onAirportChange={(airport) =>
+            dispatch({ type: "airportChanged", field: "origin", airport })
+          }
+          trailing={
+            <button
+              type="button"
+              title={t.search.form.swap}
+              aria-label={t.search.form.swap}
               onClick={() => dispatch({ type: "airportsSwapped" })}
+              className="absolute top-[11px] right-2 grid size-10 place-items-center rounded-full border border-border bg-surface text-base text-fg transition-colors duration-150 hover:border-fg"
             >
-              <ArrowLeftRight className="size-4 rotate-90 sm:rotate-0" aria-hidden="true" />
-            </IconButton>
-            <AirportField
-              label={t.search.form.to}
-              className="min-w-0 sm:flex-1"
-              choice={values.destination}
-              airports={airportList}
-              airportsLoading={airports.isPending}
-              error={errorText("destination")}
-              icon={<PlaneLanding className="size-4" aria-hidden="true" />}
-              onTextChange={(text) =>
-                dispatch({ type: "airportTextChanged", field: "destination", text })
-              }
-              onAirportChange={(airport) =>
-                dispatch({ type: "airportChanged", field: "destination", airport })
-              }
-            />
-          </div>
+              <span aria-hidden="true">⇄</span>
+            </button>
+          }
+        />
+        <AirportField
+          id={toId}
+          label={t.search.form.to}
+          choice={values.destination}
+          otherAirport={values.origin.airport}
+          otherTag={t.search.form.tagOrigin}
+          airports={airportList}
+          airportsLoading={airports.isPending}
+          invalid={errors.destination !== undefined}
+          errorId={errorId}
+          onTextChange={(text) =>
+            dispatch({ type: "airportTextChanged", field: "destination", text })
+          }
+          onAirportChange={(airport) =>
+            dispatch({ type: "airportChanged", field: "destination", airport })
+          }
+        />
+        <DatePicker
+          id={dateId}
+          appearance="field"
+          label={t.search.form.date}
+          placeholder={t.search.form.datePlaceholder}
+          value={values.date}
+          min={today}
+          align="end"
+          aria-invalid={errors.date !== undefined ? true : undefined}
+          aria-describedby={errors.date !== undefined ? errorId : undefined}
+          onValueChange={(date) => dispatch({ type: "dateChanged", date })}
+        />
+        <Dropdown
+          id={cabinId}
+          appearance="field"
+          label={t.search.form.cabin}
+          value={values.cabin}
+          align="end"
+          onValueChange={chooseCabin}
+          aria-invalid={errors.cabin !== undefined ? true : undefined}
+          aria-describedby={errors.cabin !== undefined ? errorId : undefined}
+          options={CABINS.map((cabin) => ({ value: cabin, label: t.common.cabins[cabin] }))}
+        />
+      </div>
 
-          {/* Passengers holds one digit, so it gets a narrow column and the other two share the rest. */}
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_6.5rem]">
-            <Field label={t.search.form.date} error={errorText("date")}>
-              {(control) => (
-                <Input
-                  {...control}
-                  type="date"
-                  min={today}
-                  className="tabular-nums"
-                  value={values.date}
-                  onChange={(event) => dispatch({ type: "dateChanged", date: event.target.value })}
-                />
-              )}
-            </Field>
+      {actions}
 
-            <Field label={t.search.form.cabin} error={errorText("cabin")}>
-              {(control) => (
-                <Select
-                  {...control}
-                  value={values.cabin}
-                  onValueChange={chooseCabin}
-                  options={CABINS.map((cabin) => ({
-                    value: cabin,
-                    label: t.common.cabins[cabin],
-                  }))}
-                />
-              )}
-            </Field>
-
-            <Field label={t.search.form.passengers} error={errorText("passengers")}>
-              {(control) => (
-                <Select
-                  {...control}
-                  value={String(values.passengers)}
-                  onValueChange={(value) =>
-                    dispatch({ type: "passengersChanged", passengers: Number(value) })
-                  }
-                  options={PASSENGER_OPTIONS}
-                />
-              )}
-            </Field>
-          </div>
-        </div>
-
-        <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-fg-muted">
-          <span>{t.search.form.oneWayNote}</span>
-          {/* Always on the page, so screen readers announce the text when it appears. */}
-          <span role="status">{airports.isPending ? t.search.form.loadingAirports : null}</span>
-        </p>
-      </CardBody>
-    </Card>
+      {/* Always on the page, so screen readers announce the text when it appears. */}
+      <p
+        id={errorId}
+        role="status"
+        className="text-[0.875rem] font-semibold text-warning empty:hidden"
+      >
+        {errorText}
+      </p>
+      <p role="status" className="sr-only">
+        {airports.isPending ? t.search.form.loadingAirports : null}
+      </p>
+    </section>
   );
 }

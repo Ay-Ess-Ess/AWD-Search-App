@@ -1,36 +1,23 @@
 /** Text for Admin → Search history. */
 export const adminSearches = {
   title: "Search history",
-  description:
-    "Every search the team has run, newest first. Pick a person to see only their searches.",
+  description: "Every search the team has run, newest first. Pick a person to see only theirs.",
 
   filters: {
     /** The name of the filter box, read out by screen readers. */
     title: "Filters",
     person: "Person",
     everyone: "Everyone",
-    /** One choice of the Person filter: "Sam Rivera (12)". */
-    personWithCount: "{name} ({count})",
     airline: "Airline",
     allAirlines: "All airlines",
-    route: "Route",
-    routePlaceholder: "Airport code, e.g. LHR",
+    route: "Search a route",
+    routePlaceholder: "Search a route, e.g. LHR or EWR-LHR",
     dateFrom: "Searched from",
-    dateTo: "Searched to",
-    clear: "Clear filters",
+    dateTo: "Searched until",
   },
 
-  columns: {
-    when: "Searched",
-    who: "Who",
-    route: "Route",
-    date: "Flight date",
-    cabin: "Cabin",
-    passengers: "Passengers",
-    airline: "Airline",
-  },
-
-  count: { one: "{count} search", other: "{count} searches" },
+  /** "5 of 5 searches" */
+  count: { one: "{shown} of {count} search", other: "{shown} of {count} searches" },
   showMore: "Show more",
   empty: "Nobody has searched yet.",
   noMatches: "No searches match these filters.",

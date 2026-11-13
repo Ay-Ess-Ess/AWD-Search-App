@@ -2,7 +2,7 @@
 export const adminPricing = {
   title: "Points pricing",
   description:
-    "The cash value of one mile, per airline. The most specific rule wins: an award label, then a cabin, then the airline's default.",
+    "Cash price = miles × rate + taxes. The most specific rule wins: award label, then cabin, then the airline default.",
 
   /** A rule in a few words: "United · Label contains Saver". */
   ruleName: "{airline} · {target}",
@@ -11,33 +11,30 @@ export const adminPricing = {
 
   rules: {
     heading: "Rules",
-    add: "Add rule",
+    add: "New rule",
     empty: "No pricing rules yet. Add a default rule for each airline.",
     columns: {
       airline: "Airline",
       appliesTo: "Applies to",
-      rate: "Rate per mile",
+      rate: "Rate / mile",
       taxes: "Taxes",
       rounding: "Rounding",
-      currency: "Currency",
-      effectiveFrom: "Effective from",
-      actions: "Actions",
+      since: "Since",
     },
-    taxesAdded: "Added",
-    taxesNotAdded: "Not added",
+    taxesAdded: "Taxes added",
+    taxesNotAdded: "No taxes",
     scheduled: "Starts {date}",
     hidesPrice: "Hides the cash price",
-    edit: "Edit rule",
-    remove: "Remove rule",
+    edit: "Edit",
+    /** The spoken label of a rule row: "Edit rule: United · Label contains Saver". */
+    editLabel: "Edit rule: {rule}",
     defaultCannotBeRemoved:
       "The default rule cannot be removed. Set its rate to zero to hide cash prices.",
   },
 
   editor: {
-    addTitle: "Add rule",
+    addTitle: "New rule",
     editTitle: "Edit rule",
-    description:
-      "Saving creates a new version. Earlier versions stay in the history and can be restored.",
     airline: "Airline",
     appliesTo: "Applies to",
     appliesToDefault: "All awards",
@@ -53,7 +50,13 @@ export const adminPricing = {
     labelsAdded: "Labels added",
     rate: "Rate per mile",
     rateHint: "For example 0.016. A rate of zero hides the cash price.",
-    addTaxes: "Add the airline's taxes and fees to the cash price",
+    /** Under the rate while an existing rule is edited. */
+    rateNow: "Now {rate}",
+    rateNoChange: "Now {rate} · no change",
+    rateChange: "Now {rate} · change {change}",
+    rateNeedsConfirm: "{text} — needs a second confirmation",
+    addTaxes: "Add taxes to the cash price",
+    addTaxesHint: "Off shows miles × rate only.",
     rounding: "Rounding",
     currency: "Currency",
     startsHeading: "Starts",
@@ -61,8 +64,10 @@ export const adminPricing = {
     startsLater: "At a date and time",
     startsAt: "Start date and time",
     startsAtPast: "Choose a moment in the future, or pick Now.",
-    example: "Example: {explanation}",
+    exampleHeading: "Example",
+    example: "{explanation}",
     save: "Save rule",
+    remove: "Delete rule",
     duplicate: "This airline already has a rule for the same target. Edit that rule instead.",
     saved: "Pricing rule saved.",
     removed: "Pricing rule removed.",
@@ -85,16 +90,15 @@ export const adminPricing = {
 
   preview: {
     heading: "Preview calculator",
-    description: "Try an option and see the cash price and the rule that applies.",
     airline: "Airline",
     cabin: "Cabin",
     awardLabel: "Award label",
-    awardLabelPlaceholder: "As printed by the airline, for example Saver Award",
+    awardLabelPlaceholder: "e.g. Saver",
     miles: "Miles",
     taxes: "Taxes",
-    passengers: "Passengers",
+    passengers: "Travellers",
     result: "Cash price",
-    ruleUsed: "Rule used",
+    ruleUsed: "Rule applied:",
     calculation: "Calculation",
     /** The rule behind the price: "United · Label contains Saver · 0.018 per mile". */
     ruleUsedText: "{rule} · {rate}",
@@ -104,20 +108,11 @@ export const adminPricing = {
   },
 
   history: {
-    heading: "History",
+    heading: "Change history",
     empty: "No changes yet.",
-    columns: {
-      when: "When",
-      who: "Who",
-      rule: "Rule",
-      change: "Change",
-      oldValue: "Old value",
-      newValue: "New value",
-      actions: "Actions",
-    },
-    created: "Added",
-    updated: "Changed",
-    removed: "Removed",
+    /** In place of a rate before a rule existed, and after it was removed. */
+    newRule: "new rule",
+    deleted: "deleted",
     undo: "Undo",
     undoLabel: "Undo the latest change to {rule}",
     undone: "The change was undone.",

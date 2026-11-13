@@ -18,12 +18,12 @@ export interface IconButtonProps extends ComponentProps<"button"> {
 const VARIANT_CLASSES: Record<"ghost" | "secondary", string> = {
   ghost:
     "border-transparent bg-transparent text-fg-muted not-disabled:hover:bg-sunken not-disabled:hover:text-fg",
-  secondary: "border-border-strong bg-surface text-fg not-disabled:hover:bg-sunken",
+  secondary: "border-border bg-surface text-fg not-disabled:hover:border-fg",
 };
 
 const SIZE_CLASSES: Record<"sm" | "md", string> = {
-  sm: "size-7",
-  md: "size-8",
+  sm: "size-9",
+  md: "size-10",
 };
 
 export function IconButton({

@@ -22,15 +22,16 @@ const TONE_ICONS: Record<BannerTone, LucideIcon> = {
   danger: CircleAlert,
 };
 
+// The design: a white card with a coloured border, and the title in that colour.
 const TONE_BOX_CLASSES: Record<BannerTone, string> = {
-  info: "bg-accent-soft",
-  success: "bg-success-soft",
-  warning: "bg-warning-soft",
-  danger: "bg-danger-soft",
+  info: "border-border",
+  success: "border-success",
+  warning: "border-warning",
+  danger: "border-danger",
 };
 
 const TONE_ICON_CLASSES: Record<BannerTone, string> = {
-  info: "text-accent",
+  info: "text-fg-muted",
   success: "text-success",
   warning: "text-warning",
   danger: "text-danger",
@@ -68,7 +69,7 @@ export function Banner({
       // A problem interrupts the screen reader; everything else waits its turn.
       role={announce ? (tone === "danger" ? "alert" : "status") : undefined}
       className={cn(
-        "flex items-start gap-2.5 rounded-md border border-border px-3 py-2.5 text-base text-fg",
+        "flex items-start gap-2.5 rounded-field border bg-surface px-3.5 py-3 text-base text-fg",
         TONE_BOX_CLASSES[tone],
         className,
       )}
@@ -78,8 +79,8 @@ export function Banner({
         className={cn("mt-0.5 size-4 shrink-0", TONE_ICON_CLASSES[tone])}
       />
       <div className="min-w-0 flex-1">
-        {title ? <p className="font-medium">{title}</p> : null}
-        <div>{children}</div>
+        {title ? <p className={cn("font-extrabold", TONE_ICON_CLASSES[tone])}>{title}</p> : null}
+        <div className={title ? "text-sm text-fg-muted" : undefined}>{children}</div>
         {actions ? <div className="mt-2 flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
       {onDismiss ? (

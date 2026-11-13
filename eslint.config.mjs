@@ -57,6 +57,8 @@ const eslintConfig = defineConfig([
     // Test output:
     "playwright-report/**",
     "test-results/**",
+    // The Claude Design export: reference files, not code of this project.
+    "design/**",
   ]),
 ]);
 

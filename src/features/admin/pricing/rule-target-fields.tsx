@@ -1,19 +1,27 @@
 "use client";
 
 /**
- * The first part of the rule editor: which airline the rule belongs to and
- * which of its awards it applies to (all, one cabin, or some award labels).
+ * The first part of the rule editor, as in the design: the airline chips,
+ * the "Applies to" chips (all awards, a cabin, an award label), and then the
+ * cabin chips or the award labels.
  */
 import { Banner } from "@/components/ui/banner";
-import { Field } from "@/components/ui/field";
-import { SegmentedControl } from "@/components/ui/segmented-control";
-import { Select } from "@/components/ui/select";
+import { ChipGroup } from "@/components/ui/chip-group";
 import { CABINS, type Airline, type PriceRule, type RuleMatchType } from "@/core/types";
 import { useT } from "@/i18n";
 import { LabelChipsInput } from "./label-chips-input";
 import { LabelledGroup } from "./labelled-group";
 import { RULE_MATCH_TYPES, type RuleFieldsProps } from "./rule-form";
 import { validationText } from "./rule-words";
+
+/** A chip-shaped value that cannot be changed (the airline of an existing rule). */
+function FixedChip({ children }: { children: string }) {
+  return (
+    <span className="inline-flex min-h-10 items-center rounded-full border border-fg bg-fg px-[13px] text-sm font-semibold text-bg">
+      {children}
+    </span>
+  );
+}
 
 export function RuleTargetFields({
   values,
@@ -27,6 +35,7 @@ export function RuleTargetFields({
   editedRule: PriceRule | null;
 }) {
   const t = useT();
+  const texts = t.adminPricing.editor;
 
   // A rule never moves to another airline: its history would stop making sense.
   const airlineIsFixed = editedRule !== null;
@@ -34,9 +43,9 @@ export function RuleTargetFields({
   const targetIsFixed = editedRule !== null && editedRule.match.type === "default";
 
   const matchTypeLabels: Record<RuleMatchType, string> = {
-    default: t.adminPricing.editor.appliesToDefault,
-    cabin: t.adminPricing.editor.appliesToCabin,
-    label: t.adminPricing.editor.appliesToLabel,
+    default: texts.appliesToDefault,
+    cabin: texts.appliesToCabin,
+    label: texts.appliesToLabel,
   };
 
   function chooseMatchType(value: string) {
@@ -49,55 +58,60 @@ export function RuleTargetFields({
     if (cabin !== undefined) onChange({ cabin });
   }
 
+  const airlineError = validationText(t, errors.fields.airlineId);
+  const cabinError = validationText(t, errors.fields["match.cabin"]);
+  const airlineName = airlines.find((airline) => airline.id === values.airlineId)?.name ?? "";
+
   return (
     <>
-      <Field
-        label={t.adminPricing.editor.airline}
-        error={validationText(t, errors.fields.airlineId)}
-      >
-        {(control) => (
-          <Select
-            {...control}
+      <LabelledGroup label={texts.airline}>
+        {airlineIsFixed ? (
+          <FixedChip>{airlineName}</FixedChip>
+        ) : (
+          <ChipGroup
+            label={texts.airline}
             value={values.airlineId}
             onValueChange={(airlineId) => onChange({ airlineId })}
-            disabled={airlineIsFixed}
             options={airlines.map((airline) => ({ value: airline.id, label: airline.name }))}
           />
         )}
-      </Field>
+        {airlineError !== undefined ? (
+          <p role="alert" className="text-sm font-semibold text-warning">
+            {airlineError}
+          </p>
+        ) : null}
+      </LabelledGroup>
 
-      <LabelledGroup label={t.adminPricing.editor.appliesTo}>
+      <LabelledGroup label={texts.appliesTo}>
         {targetIsFixed ? (
-          <p className="text-base text-fg">{matchTypeLabels.default}</p>
+          <FixedChip>{matchTypeLabels.default}</FixedChip>
         ) : (
-          <SegmentedControl
-            label={t.adminPricing.editor.appliesTo}
+          <ChipGroup
+            label={texts.appliesTo}
             value={values.matchType}
             onValueChange={chooseMatchType}
             options={RULE_MATCH_TYPES.map((matchType) => ({
               value: matchType,
               label: matchTypeLabels[matchType],
             }))}
-            className="max-w-full"
           />
         )}
-      </LabelledGroup>
 
-      {values.matchType === "cabin" ? (
-        <Field
-          label={t.adminPricing.editor.cabin}
-          error={validationText(t, errors.fields["match.cabin"])}
-        >
-          {(control) => (
-            <Select
-              {...control}
-              value={values.cabin}
-              onValueChange={chooseCabin}
-              options={CABINS.map((cabin) => ({ value: cabin, label: t.common.cabins[cabin] }))}
-            />
-          )}
-        </Field>
-      ) : null}
+        {values.matchType === "cabin" ? (
+          <ChipGroup
+            label={texts.cabin}
+            value={values.cabin}
+            onValueChange={chooseCabin}
+            options={CABINS.map((cabin) => ({ value: cabin, label: t.common.cabins[cabin] }))}
+            className="mt-1"
+          />
+        ) : null}
+        {cabinError !== undefined ? (
+          <p role="alert" className="text-sm font-semibold text-warning">
+            {cabinError}
+          </p>
+        ) : null}
+      </LabelledGroup>
 
       {values.matchType === "label" ? (
         <LabelChipsInput
@@ -108,9 +122,7 @@ export function RuleTargetFields({
         />
       ) : null}
 
-      {errors.duplicateTarget ? (
-        <Banner tone="danger">{t.adminPricing.editor.duplicate}</Banner>
-      ) : null}
+      {errors.duplicateTarget ? <Banner tone="danger">{texts.duplicate}</Banner> : null}
     </>
   );
 }

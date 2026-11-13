@@ -1,32 +1,41 @@
 /** Text for the Admin dashboard. */
 export const adminDashboard = {
   title: "Dashboard",
-  description: "Today's activity and the health of each airline connector.",
+
+  alert: {
+    /** "Delta connector cannot read prices" / "Delta, United connectors cannot read prices". */
+    one: "{airlines} connector cannot read prices",
+    other: "{airlines} connectors cannot read prices",
+    body: "Our cash prices are missing on its award pages until the connector works again.",
+    action: "Open Airlines",
+  },
 
   stats: {
     searchesToday: "Searches today",
-    searchesThisWeek: "Searches this week",
+    searchesTodaySub: { one: "{count} this week", other: "{count} this week" },
     airlinesOn: "Airlines on",
+    /** "1 of 1" */
+    airlinesOnValue: "{on} of {total}",
+    allHealthy: "all connectors healthy",
+    needAttention: { one: "{count} needs attention", other: "{count} need attention" },
+    pricingRules: "Pricing rules",
+    overrides: {
+      one: "{count} overrides the defaults",
+      other: "{count} override the defaults",
+    },
     teamMembers: "Team members",
+    invited: { one: "{count} invited", other: "{count} invited" },
+    noneInvited: "no open invitations",
   },
 
   health: {
     heading: "Connector health",
-    description: "A connector is the part of the extension that reads one airline's results page.",
-    off: "Off",
-    on: "On",
-    manage: "Manage airlines",
     empty: "No airlines have been added yet.",
-  },
-
-  extension: {
-    heading: "Extension in this browser",
-    manage: "Extension settings",
   },
 
   changes: {
     heading: "Latest changes",
     empty: "No changes yet.",
-    viewAll: "Open the audit log",
+    viewAll: "Open audit log",
   },
 };

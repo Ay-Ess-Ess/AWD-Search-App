@@ -4,7 +4,6 @@
  * Admin → Airlines: every airline with its connector, the connector's health
  * and the switch that turns the airline on or off for the whole team.
  */
-import { Card, CardBody } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAirlines, usePriceRules } from "@/data/hooks";
 import { useCan } from "@/features/auth/auth-provider";
@@ -12,7 +11,7 @@ import { LoadError } from "@/features/shell/load-error";
 import { useT } from "@/i18n";
 import { useNow } from "@/lib/use-now";
 
-import { AirlinesTable } from "./airlines-table";
+import { AirlineRow } from "./airline-row";
 import { AirlinesTableSkeleton } from "./airlines-table-skeleton";
 import { airlinesMissingDefaultRule } from "./default-rule";
 import { DefaultRuleWarnings } from "./default-rule-warnings";
@@ -39,23 +38,28 @@ export function AirlinesScreen() {
 
     if (airlines.isError) {
       return (
-        <CardBody>
+        <div className="p-4">
           <LoadError error={airlines.error} onRetry={() => airlines.refetch()} />
-        </CardBody>
+        </div>
       );
     }
 
     if (airlines.data.length === 0) {
-      return <CardBody className="text-base text-fg-muted">{t.adminAirlines.empty}</CardBody>;
+      return <p className="p-4 text-fg-muted">{t.adminAirlines.empty}</p>;
     }
 
     return (
-      <AirlinesTable
-        airlines={airlines.data}
-        now={now}
-        switchesLocked={!canManage || airlineSwitch.busy}
-        onSwitch={airlineSwitch.ask}
-      />
+      <ul aria-label={t.adminAirlines.title}>
+        {airlines.data.map((airline) => (
+          <AirlineRow
+            key={airline.id}
+            airline={airline}
+            now={now}
+            switchesLocked={!canManage || airlineSwitch.busy}
+            onSwitch={airlineSwitch.ask}
+          />
+        ))}
+      </ul>
     );
   }
 
@@ -68,12 +72,9 @@ export function AirlinesScreen() {
       {/* The switches work without the pricing rules, so a failed rules request only costs the warnings above. */}
       {rules.isError ? <LoadError error={rules.error} onRetry={() => rules.refetch()} /> : null}
 
-      {/*
-        The small padding keeps the grey header row of the table clear of the
-        card's rounded corners, and leaves room for the focus outline of the
-        table's scroll box.
-      */}
-      <Card className="p-1">{renderAirlines()}</Card>
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
+        {renderAirlines()}
+      </div>
 
       {airlineSwitch.request !== null ? (
         <SwitchAirlineDialog

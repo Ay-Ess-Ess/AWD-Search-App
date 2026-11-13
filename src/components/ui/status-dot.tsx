@@ -15,7 +15,7 @@ const DOT_CLASSES: Record<StatusTone, string> = {
   success: "bg-success",
   warning: "bg-warning",
   danger: "bg-danger",
-  neutral: "bg-fg-subtle",
+  neutral: "bg-border",
 };
 
 export function StatusDot({
@@ -34,7 +34,10 @@ export function StatusDot({
       className={cn("inline-flex items-center gap-1.5", className)}
       title={showLabel ? undefined : label}
     >
-      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", DOT_CLASSES[tone])} />
+      <span
+        aria-hidden="true"
+        className={cn("size-2.5 shrink-0 rounded-full", DOT_CLASSES[tone])}
+      />
       {showLabel ? (
         <span className="text-sm text-fg">{label}</span>
       ) : (

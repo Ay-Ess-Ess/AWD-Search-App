@@ -9,11 +9,10 @@
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardBody } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { useAirlines, useSearches, useTeam } from "@/data/hooks";
 import { LoadError } from "@/features/shell/load-error";
-import { plural, useT } from "@/i18n";
+import { fill, plural, useT } from "@/i18n";
 
 import { filterSearches, NO_FILTERS, peopleInHistory, type HistoryFilters } from "./history-filter";
 import { HistoryFiltersCard } from "./history-filters-card";
@@ -67,20 +66,20 @@ export function SearchHistoryScreen() {
     const failed = [searches, team, airlines].find((query) => query.isError);
     if (failed !== undefined && failed.error !== null) {
       return (
-        <CardBody>
+        <div className="p-4">
           <LoadError error={failed.error} onRetry={() => failed.refetch()} />
-        </CardBody>
+        </div>
       );
     }
 
     if (!allLoaded) return <HistoryTableSkeleton />;
 
     if (allSearches.length === 0) {
-      return <CardBody className="text-base text-fg-muted">{t.adminSearches.empty}</CardBody>;
+      return <p className="px-4 py-7 text-center text-fg-muted">{t.adminSearches.empty}</p>;
     }
 
     if (matching.length === 0) {
-      return <CardBody className="text-base text-fg-muted">{t.adminSearches.noMatches}</CardBody>;
+      return <p className="px-4 py-7 text-center text-fg-muted">{t.adminSearches.noMatches}</p>;
     }
 
     return (
@@ -109,15 +108,19 @@ export function SearchHistoryScreen() {
         filters={filters}
         people={people}
         airlines={airlines.data ?? []}
+        totalCount={allSearches?.length ?? 0}
         onChange={changeFilters}
       />
 
-      <div className="space-y-2">
-        {/* Always on the page, so a screen reader says the new number when a filter changes it. */}
-        <p role="status" className="px-1 text-sm text-fg-muted tabular-nums">
-          {allLoaded ? plural(matching.length, t.adminSearches.count) : null}
-        </p>
-        <Card className="p-1">{renderHistory()}</Card>
+      {/* Always on the page, so a screen reader says the new number when a filter changes it. */}
+      <p role="status" className="text-sm text-fg-muted tabular-nums">
+        {allLoaded
+          ? fill(plural(allSearches.length, t.adminSearches.count), { shown: matching.length })
+          : null}
+      </p>
+
+      <div className="overflow-hidden rounded-lg border border-border bg-surface">
+        {renderHistory()}
       </div>
     </>
   );

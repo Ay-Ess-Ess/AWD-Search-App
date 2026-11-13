@@ -16,9 +16,12 @@ export function CardListSkeleton({ rows }: { rows: number }) {
   return (
     <div role="status">
       <VisuallyHidden>{t.common.states.loading}</VisuallyHidden>
-      <div className="divide-y divide-border">
+      <div>
         {rowNumbers.map((rowNumber) => (
-          <div key={rowNumber} className="flex items-center justify-between gap-4 px-4 py-3">
+          <div
+            key={rowNumber}
+            className="flex items-center justify-between gap-4 border-t border-border py-[9px]"
+          >
             <div className="space-y-1.5">
               <Skeleton className="h-4 w-40" />
               <Skeleton className="h-3 w-24" />

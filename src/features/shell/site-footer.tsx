@@ -3,18 +3,16 @@
 import { useSettings } from "@/data/hooks";
 import { useT } from "@/i18n";
 
-/** The line at the bottom of every page: the disclaimer set by an admin, and a privacy reminder. */
+/** The small print at the bottom of the search page: the disclaimer and a privacy reminder. */
 export function SiteFooter() {
   const t = useT();
   const settings = useSettings();
   const disclaimer = settings.data?.disclaimerText.trim() ?? "";
 
   return (
-    <footer className="border-t border-border px-4 py-3 text-xs text-fg-subtle">
-      <div className="mx-auto flex w-full max-w-[1440px] flex-wrap justify-between gap-x-6 gap-y-1">
-        <p>{disclaimer}</p>
-        <p>{t.common.footer.private}</p>
-      </div>
+    <footer className="mx-auto w-full max-w-[1120px] px-[clamp(14px,3vw,28px)] pb-10 text-xs text-fg-muted">
+      {/* The disclaimer an admin set; the privacy reminder stands in while there is none. */}
+      <p>{disclaimer === "" ? t.common.footer.private : disclaimer}</p>
     </footer>
   );
 }

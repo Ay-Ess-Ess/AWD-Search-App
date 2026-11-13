@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { AuditEntry, User } from "@/core/types";
 
 import {
+  auditArea,
   filterAuditEntries,
   hasActiveFilters,
   newestFirst,
@@ -124,6 +125,27 @@ describe("filterAuditEntries", () => {
   it("applies all filters together", () => {
     const filters = { ...NO_FILTERS, userId: "olivia", search: "united" };
     expect(filterAuditEntries(log, filters)).toEqual([]);
+  });
+});
+
+describe("areas and names", () => {
+  it("puts every action in one area", () => {
+    expect(auditArea("rule.updated")).toBe("pricing");
+    expect(auditArea("airline.disabled")).toBe("airlines");
+    expect(auditArea("team.invited")).toBe("team");
+    expect(auditArea("settings.updated")).toBe("settings");
+    expect(auditArea("options.cleared")).toBe("settings");
+  });
+
+  it("filters by area and finds people by name", () => {
+    const rule = entry("rule", { action: "rule.updated", userId: "user-dana" });
+    const airline = entry("airline", { action: "airline.enabled", target: "United" });
+    const names = new Map([["user-dana", "Dana Petrescu"]]);
+
+    expect(filterAuditEntries([rule, airline], { ...NO_FILTERS, area: "pricing" })).toEqual([rule]);
+    expect(filterAuditEntries([rule, airline], { ...NO_FILTERS, search: "dana" }, names)).toEqual([
+      rule,
+    ]);
   });
 });
 

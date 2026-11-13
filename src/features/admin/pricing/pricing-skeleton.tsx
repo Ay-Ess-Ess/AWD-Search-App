@@ -14,8 +14,8 @@ import { useT } from "@/i18n";
 function SkeletonCard({ rows }: { rows: number }) {
   return (
     <Card>
-      <div className="border-b border-border px-4 py-3">
-        <Skeleton className="h-6 w-40" />
+      <div className="px-4 pt-4">
+        <Skeleton className="h-4 w-40" />
       </div>
       <CardBody className="space-y-3">
         {Array.from({ length: rows }, (_, index) => (

@@ -13,17 +13,21 @@ import { useRef, type KeyboardEvent } from "react";
 import { cn } from "@/lib/cn";
 
 const CONTAINER_SIZE_CLASSES: Record<"sm" | "md", string> = {
-  sm: "h-7",
-  md: "h-8",
+  sm: "min-h-9 rounded-md p-[3px]",
+  md: "min-h-12 rounded-field p-1",
 };
 
 const OPTION_SIZE_CLASSES: Record<"sm" | "md", string> = {
-  sm: "px-2 text-sm",
-  md: "px-2.5 text-base",
+  sm: "rounded-[7px] px-3 text-sm",
+  md: "rounded-[9px] px-3.5 text-[0.875rem]",
 };
 
-/** Which option an arrow key leads to, or null when the key does nothing here. */
-function indexAfterKey(key: string, currentIndex: number, optionCount: number): number | null {
+/** Which option an arrow key leads to, or null when the key does nothing here. Shared with `ChipGroup`. */
+export function indexAfterKey(
+  key: string,
+  currentIndex: number,
+  optionCount: number,
+): number | null {
   if (key === "ArrowRight" || key === "ArrowDown") return (currentIndex + 1) % optionCount;
   if (key === "ArrowLeft" || key === "ArrowUp")
     return (currentIndex - 1 + optionCount) % optionCount;
@@ -75,7 +79,7 @@ export function SegmentedControl({
       role="radiogroup"
       aria-label={label}
       className={cn(
-        "inline-flex items-stretch gap-0.5 rounded-md bg-sunken p-0.5",
+        "inline-flex items-stretch gap-0.5 bg-sunken",
         CONTAINER_SIZE_CLASSES[size],
         className,
       )}
@@ -92,13 +96,11 @@ export function SegmentedControl({
             onClick={() => onValueChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, index)}
             className={cn(
-              "inline-flex flex-1 items-center justify-center rounded-sm border font-medium whitespace-nowrap transition-colors duration-150",
+              "inline-flex flex-1 items-center justify-center font-bold whitespace-nowrap transition-colors duration-150",
               OPTION_SIZE_CLASSES[size],
-              // The chosen option is a raised box with a clearly visible
-              // border, so it stands out by shape and not only by colour.
-              selected
-                ? "border-fg-subtle bg-surface text-fg shadow-sm"
-                : "border-transparent text-fg-muted hover:text-fg",
+              // The chosen option is a raised white box, so it stands out by
+              // shape and not only by colour.
+              selected ? "bg-surface text-fg shadow-sm" : "text-fg-muted hover:text-fg",
             )}
           >
             {option.label}

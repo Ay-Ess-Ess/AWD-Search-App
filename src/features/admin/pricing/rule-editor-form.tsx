@@ -96,7 +96,7 @@ export function RuleEditorForm({
 
   return (
     // noValidate: the messages come from our own checks, not from the browser's bubbles.
-    <form id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+    <form id={formId} noValidate onSubmit={handleSubmit} className="grid content-start gap-4">
       <RuleTargetFields
         values={values}
         errors={errors}
@@ -104,13 +104,23 @@ export function RuleEditorForm({
         airlines={airlines}
         editedRule={editedRule}
       />
-      <RulePriceFields values={values} errors={errors} onChange={changeValues} />
+      <RulePriceFields
+        values={values}
+        errors={errors}
+        onChange={changeValues}
+        editedRule={editedRule}
+      />
       <RuleStartFields values={values} errors={errors} onChange={changeValues} now={now} />
 
       {example !== null ? (
-        <p className="rounded-md bg-sunken px-3 py-2 text-sm break-words text-fg-muted tabular-nums">
-          {example}
-        </p>
+        <div className="rounded-field bg-accent px-3.5 py-3 text-on-accent">
+          <div className="text-[11px] font-bold tracking-[0.08em] uppercase">
+            {t.adminPricing.editor.exampleHeading}
+          </div>
+          <div className="mt-1 font-mono text-[15px] font-bold break-words tabular-nums">
+            {example}
+          </div>
+        </div>
       ) : null}
     </form>
   );
