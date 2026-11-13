@@ -15,4 +15,10 @@ export function getAirlineSite(code: string): AirlineSite | null {
 }
 
 export { connectorHealth, IDLE_AFTER_DAYS } from "./health";
+export {
+  isUnitedFlightAnswer,
+  readUnitedAnswers,
+  unitedLocalTime,
+  type UnitedReading,
+} from "./united-results";
 export type { AirlineSite } from "./site";

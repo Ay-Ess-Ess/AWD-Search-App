@@ -1,27 +1,20 @@
 /**
- * Live award search: the shapes shared by the search worker (a program that
- * runs a real browser signed in to the team's airline accounts) and the
- * website (which asks the worker for results and shows the accounts in the
- * admin panel).
+ * Live award search: the shapes shared by the search worker (a program on a
+ * home computer that keeps one real Chrome window per airline account) and
+ * the website (which asks the worker for results and shows the accounts in
+ * the admin panel).
  *
  * Types and pure helpers only, like everything in src/core.
  */
 import type { AwardOption, Id, IsoDateTime } from "./types";
 
 /**
- * - ready:          has its number and password; searches use it (the worker signs in by itself)
- * - signing_in:     the worker is signing in to it right now
- * - needs_code:     the airline sent a verification code; an admin types it in
- * - needs_password: the number or password is missing, or the airline refused it
- * - banned:         the airline locked it or treated it as a robot; never used again until an admin clears it
+ * - needs_sign_in: nobody is signed in to the account's window; a person signs in by hand once
+ * - signing_in:    the window is open on the worker computer, waiting for that person
+ * - ready:         signed in; searches use the account's window
+ * - banned:        the airline locked it or treated it as a robot; never used again until an admin clears it
  */
-export const AWARD_ACCOUNT_STATES = [
-  "ready",
-  "signing_in",
-  "needs_code",
-  "needs_password",
-  "banned",
-] as const;
+export const AWARD_ACCOUNT_STATES = ["needs_sign_in", "signing_in", "ready", "banned"] as const;
 export type AwardAccountState = (typeof AWARD_ACCOUNT_STATES)[number];
 
 /**
@@ -31,18 +24,13 @@ export type AwardAccountState = (typeof AWARD_ACCOUNT_STATES)[number];
 export const BAN_REASONS = ["locked", "robot_check"] as const;
 export type BanReason = (typeof BAN_REASONS)[number];
 
-/**
- * One airline account the worker searches with, as the website sees it. The
- * password stays on the worker computer (encrypted) and is never sent back.
- */
+/** One airline account the worker searches with, as the website sees it. No password is ever stored. */
 export interface AwardAccount {
   id: Id;
   /** A name the team chose, e.g. "Test account 1". */
   label: string;
-  /** Enough of the member number or email to recognise it, e.g. "••••4821". */
-  memberHint: string;
   state: AwardAccountState;
-  /** The airline's own words when it refused the password or asked for a code. */
+  /** The airline's own words when something went wrong while signing in. */
   signInMessage: string | null;
   bannedReason: BanReason | null;
   bannedAt: IsoDateTime | null;
@@ -52,6 +40,8 @@ export interface AwardAccount {
   lastSearchAt: IsoDateTime | null;
   /** Searches since midnight on the worker computer. */
   searchesToday: number;
+  /** When the open window closes if no search uses it; null when no window is open. */
+  windowClosesAt: IsoDateTime | null;
   createdAt: IsoDateTime;
 }
 
@@ -67,15 +57,16 @@ export interface AwardWorkerStatus {
   machineBlock: MachineBlock | null;
   /** The most searches one account runs per day. */
   dailyLimit: number;
+  /** How long a window stays open without searches, in minutes. */
+  idleMinutes: number;
 }
 
 /**
  * Why a search returned no options.
  * - worker_offline:  the website could not reach the worker program
- * - no_account:      no account is ready, unbanned and under its daily limit
+ * - no_account:      no account is signed in, unbanned and under its daily limit
  * - machine_blocked: the airline refused the worker computer
- * - sign_in_failed:  the airline refused the account's number or password
- * - needs_code:      the airline asked for a verification code before signing in
+ * - signed_out:      the airline signed the account out; a person has to sign in again
  * - banned:          the airline banned the account during this search
  * - timeout:         the results page did not finish in time
  * - unreadable:      the page loaded but its results could not be read
@@ -84,8 +75,7 @@ export const SEARCH_FAILURES = [
   "worker_offline",
   "no_account",
   "machine_blocked",
-  "sign_in_failed",
-  "needs_code",
+  "signed_out",
   "banned",
   "timeout",
   "unreadable",
@@ -109,6 +99,8 @@ export type AwardSearchResult =
       detail: string | null;
     };
 
+export const MAX_ACCOUNT_LABEL_LENGTH = 60;
+
 /** True when the account can run a search now (it may still have to wait its turn). */
 export function canSearchWith(account: AwardAccount, dailyLimit: number): boolean {
   return account.state === "ready" && account.searchesToday < dailyLimit;
@@ -117,26 +109,6 @@ export function canSearchWith(account: AwardAccount, dailyLimit: number): boolea
 /** The accounts the airline banned, for the admin alert. */
 export function bannedAccounts(status: AwardWorkerStatus): AwardAccount[] {
   return status.accounts.filter((account) => account.state === "banned");
-}
-
-/** What an admin types to add an account or change its password. */
-export interface AwardAccountInput {
-  label: string;
-  /** The airline member number or the email of the account. */
-  memberId: string;
-  password: string;
-}
-
-export const MAX_ACCOUNT_LABEL_LENGTH = 60;
-export const MAX_MEMBER_ID_LENGTH = 80;
-export const MAX_PASSWORD_LENGTH = 128;
-
-/** "12345678" becomes "••••5678"; "sam@example.com" becomes "s•••@example.com". */
-export function memberHint(memberId: string): string {
-  const trimmed = memberId.trim();
-  const at = trimmed.indexOf("@");
-  if (at > 0) return `${trimmed.charAt(0)}•••${trimmed.slice(at)}`;
-  return `••••${trimmed.slice(-4)}`;
 }
 
 /** Airlines whose award search the worker can run (by `Airline.code`). */

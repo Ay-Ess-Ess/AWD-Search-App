@@ -6,6 +6,7 @@
  *   UNITED_WORKER_SECRET        shared with the website; every request must carry it
  *   UNITED_WORKER_DAILY_LIMIT   most searches per account per day (default 60)
  *   UNITED_WORKER_GAP_SECONDS   least time between two searches of one account (default 20)
+ *   UNITED_WORKER_IDLE_MINUTES  an account's window closes after this long without searches (default 120)
  *   UNITED_WORKER_CAPTURE       "1" saves United's raw answers under .worker-data/captures
  */
 import { existsSync } from "node:fs";
@@ -47,6 +48,10 @@ export const WORKER_CONFIG = {
   dailyLimit: wholeNumber("UNITED_WORKER_DAILY_LIMIT", 60),
   gapMs: wholeNumber("UNITED_WORKER_GAP_SECONDS", 20) * 1000,
   capture: process.env.UNITED_WORKER_CAPTURE === "1",
+  /** An account's window closes after this long without searches. */
+  idleMs: wholeNumber("UNITED_WORKER_IDLE_MINUTES", 120) * 60_000,
   /** How long one results page may take before the search gives up. */
   searchTimeoutMs: 60_000,
+  /** How long a sign-in window waits for the person signing in. */
+  signInWaitMs: 15 * 60_000,
 } as const;

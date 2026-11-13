@@ -1,26 +1,19 @@
 /**
- * The worker's small HTTP interface. Only the website talks to it, from the
- * same computer, and every request must carry the shared secret. Passwords
- * come in here and are never sent back out.
+ * The worker's small HTTP interface. Only the website talks to it, and
+ * every request must carry the shared secret.
  *
- *   GET    /status                    accounts, computer block, daily limit
- *   POST   /accounts                  { label, memberId, password }  add an account
- *   DELETE /accounts/:id              remove an account, its password and its session
- *   POST   /accounts/:id/password     { label, memberId, password }  change them
- *   POST   /accounts/:id/sign-in      sign in now (on a sample flight)
- *   POST   /accounts/:id/code         { code }  the verification code United sent
- *   POST   /accounts/:id/clear-ban    an admin checked a banned account
- *   POST   /search                    { leg }  search one flight
+ *   GET    /status                       accounts, computer block, limits
+ *   POST   /accounts                     { label }  add an account
+ *   DELETE /accounts/:id                 remove an account and its browser profile
+ *   POST   /accounts/:id/sign-in         open its window for a person to sign in
+ *   POST   /accounts/:id/close-window    close its window now (it stays signed in)
+ *   POST   /accounts/:id/clear-ban       an admin checked a banned account
+ *   POST   /search                       { leg }  search one flight
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import {
-  MAX_ACCOUNT_LABEL_LENGTH,
-  MAX_MEMBER_ID_LENGTH,
-  MAX_PASSWORD_LENGTH,
-  type AwardWorkerStatus,
-} from "../src/core/award-search";
+import { MAX_ACCOUNT_LABEL_LENGTH, type AwardWorkerStatus } from "../src/core/award-search";
 import { CABINS } from "../src/core/types";
 import {
   addAccount,
@@ -29,26 +22,17 @@ import {
   listAccounts,
   machineBlock,
   removeAccount,
-  setCredentials,
 } from "./accounts";
-import { dropCodeRequest, hasCodeRequest } from "./code-requests";
 import { WORKER_CONFIG } from "./config";
-import { checkAccount, isBusy, searchLeg, submitCode } from "./search";
+import { isBusy, searchLeg } from "./search";
+import { closeWindow } from "./sessions";
+import { isSigningIn, startSignIn } from "./sign-in";
 
 const MAX_BODY_BYTES = 10_000;
 const MAX_PASSENGERS = 9;
+const MS_PER_MINUTE = 60_000;
 
-const accountSchema = z.object({
-  label: z.string().trim().min(1).max(MAX_ACCOUNT_LABEL_LENGTH),
-  memberId: z.string().trim().min(3).max(MAX_MEMBER_ID_LENGTH),
-  password: z.string().min(1).max(MAX_PASSWORD_LENGTH),
-});
-const codeSchema = z.object({
-  code: z
-    .string()
-    .trim()
-    .regex(/^[A-Za-z0-9]{4,12}$/),
-});
+const labelSchema = z.object({ label: z.string().trim().min(1).max(MAX_ACCOUNT_LABEL_LENGTH) });
 const legSchema = z.object({
   leg: z.object({
     origin: z.string().regex(/^[A-Z]{3}$/),
@@ -106,6 +90,7 @@ function status(): AwardWorkerStatus {
     accounts: listAccounts(),
     machineBlock: machineBlock(),
     dailyLimit: WORKER_CONFIG.dailyLimit,
+    idleMinutes: WORKER_CONFIG.idleMs / MS_PER_MINUTE,
   };
 }
 
@@ -117,39 +102,29 @@ async function accountRoute(
   method: string,
   id: string,
   action: string | undefined,
-  request: IncomingMessage,
 ): Promise<{ status: number; body: unknown }> {
   const account = findAccount(id);
   if (!account) throw new HttpError(404, "No such account.");
 
   if (method === "DELETE" && !action) {
     requireIdle(id);
-    await dropCodeRequest(id);
+    if (isSigningIn(id)) throw new HttpError(409, "Someone is signing in to it.");
+    await closeWindow(id);
     await removeAccount(id);
     return { status: 200, body: status() };
   }
   if (method !== "POST") throw new HttpError(404, "Not found.");
 
   switch (action) {
-    case "password": {
-      const input = await readBody(request, accountSchema);
-      requireIdle(id);
-      await dropCodeRequest(id);
-      await setCredentials(id, input.label, { memberId: input.memberId, password: input.password });
-      void checkAccount(id);
-      return { status: 202, body: status() };
-    }
     case "sign-in":
       if (account.state === "banned") throw new HttpError(409, "Clear the ban first.");
-      await dropCodeRequest(id);
-      void checkAccount(id);
+      requireIdle(id);
+      await startSignIn(id);
       return { status: 202, body: status() };
-    case "code": {
-      const { code } = await readBody(request, codeSchema);
-      if (!hasCodeRequest(id)) throw new HttpError(409, "United is not waiting for a code.");
-      await submitCode(id, code);
+    case "close-window":
+      requireIdle(id);
+      await closeWindow(id);
       return { status: 200, body: status() };
-    }
     case "clear-ban":
       await clearBan(id);
       return { status: 200, body: status() };
@@ -166,16 +141,12 @@ async function route(request: IncomingMessage): Promise<{ status: number; body: 
   if (method === "GET" && path === "/status") return { status: 200, body: status() };
 
   if (method === "POST" && path === "/accounts") {
-    const input = await readBody(request, accountSchema);
-    const account = await addAccount(input.label, {
-      memberId: input.memberId,
-      password: input.password,
-    });
-    void checkAccount(account.id);
+    const { label } = await readBody(request, labelSchema);
+    await addAccount(label);
     return { status: 201, body: status() };
   }
 
-  if (first === "accounts" && id) return accountRoute(method, id, action, request);
+  if (first === "accounts" && id) return accountRoute(method, id, action);
 
   if (method === "POST" && path === "/search") {
     const { leg } = await readBody(request, legSchema);

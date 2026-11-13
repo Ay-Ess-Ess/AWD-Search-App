@@ -355,23 +355,24 @@ test.describe("admin", () => {
     ).toBeVisible();
   });
 
-  test("United accounts: an admin adds an account, and its password is never shown", async ({
-    page,
-  }) => {
+  test("United accounts: an admin adds an account by name and signs in to it", async ({ page }) => {
     await openAs(page, ACCOUNTS.admin);
     await page.goto("/manage/accounts");
     const list = page.getByRole("list", { name: t.adminAccounts.list });
     await expect(list.getByText("Demo account 1")).toBeVisible();
 
-    const form = page.getByRole("form", { name: t.adminAccounts.form.addTitle });
+    // No password is asked for: only a name.
+    const form = page.getByRole("form", { name: t.adminAccounts.form.title });
+    await expect(form.locator('input[type="password"]')).toHaveCount(0);
     await form.getByLabel(t.adminAccounts.form.label).fill("Test account 3");
-    await form.getByLabel(t.adminAccounts.form.memberId).fill("XY987654");
-    await form.getByLabel(t.adminAccounts.form.password).fill("not-shown-anywhere");
     await form.getByRole("button", { name: t.adminAccounts.form.add }).click();
 
-    await expect(list.getByText("Test account 3")).toBeVisible();
-    await expect(list.getByText("••••7654")).toBeVisible();
-    await expect(page.getByText("not-shown-anywhere")).toHaveCount(0);
-    await expect(form.getByLabel(t.adminAccounts.form.password)).toHaveValue("");
+    const row = list.getByRole("listitem").filter({ hasText: "Test account 3" });
+    await expect(row).toContainText(t.adminAccounts.states.needs_sign_in);
+    // The demo has no window to open: "Sign in" signs in at once.
+    await row
+      .getByRole("button", { name: fill(t.adminAccounts.signInFor, { label: "Test account 3" }) })
+      .click();
+    await expect(row).toContainText(t.adminAccounts.states.ready);
   });
 });

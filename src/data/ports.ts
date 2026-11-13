@@ -1,4 +1,4 @@
-import type { AwardAccountInput, AwardSearchResult, LiveSearchStatus } from "@/core/award-search";
+import type { AwardSearchResult, LiveSearchStatus } from "@/core/award-search";
 import type {
   Airline,
   AuditEntry,
@@ -144,8 +144,9 @@ export interface DashboardPort {
 }
 
 /**
- * Live award search: the search worker runs the airline's own award search
- * in a real browser, signed in to one of the team's airline accounts.
+ * Live award search: the search worker on a home computer keeps one real
+ * browser window per airline account (a person signs in to it by hand once)
+ * and runs the airline's own award search there.
  */
 export interface LiveSearchPort {
   /**
@@ -156,17 +157,15 @@ export interface LiveSearchPort {
   searchLeg(airlineId: Id, leg: LegQuery): Promise<AwardSearchResult>;
   /** The accounts and the worker's state. Needs "accounts.manage". */
   getStatus(): Promise<LiveSearchStatus>;
-  /** Adds an account; the worker then signs in to check it. The password is never returned. */
-  addAccount(input: AwardAccountInput): Promise<void>;
-  /** New name, number and password; the worker then signs in again to check them. */
-  changePassword(accountId: Id, input: AwardAccountInput): Promise<void>;
-  /** Removes the account, its saved password and its browser session. */
+  /** Adds an account by name; a person then signs in to it. No password is ever asked for. */
+  addAccount(label: string): Promise<void>;
+  /** Removes the account and its browser profile (the airline session). */
   removeAccount(accountId: Id): Promise<void>;
-  /** Signs in now (or checks the existing session) on a sample flight. */
-  signInNow(accountId: Id): Promise<void>;
-  /** The verification code the airline sent while signing in. */
-  submitCode(accountId: Id, code: string): Promise<void>;
-  /** An admin checked a banned account; it may search again. */
+  /** Opens the account's window on the worker computer for a person to sign in by hand. */
+  openSignIn(accountId: Id): Promise<void>;
+  /** Closes the account's window now; it stays signed in for the next search. */
+  closeWindow(accountId: Id): Promise<void>;
+  /** An admin checked a banned account; it needs a new sign-in before it searches again. */
   clearBan(accountId: Id): Promise<void>;
 }
 

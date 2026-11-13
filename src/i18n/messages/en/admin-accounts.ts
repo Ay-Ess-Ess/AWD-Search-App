@@ -2,38 +2,31 @@
 export const adminAccounts = {
   title: "United accounts",
   description:
-    "Searches run in Chrome on the search computer, signed in to these accounts. The computer signs in by itself with the saved password. Each search uses the account that searched longest ago; a banned account is skipped and the others keep searching.",
+    "Each account has its own Chrome window on the search computer. Sign in to it there by hand once; every search then changes the search in that window's tab. A window closes after {hours} hours without searches and stays signed in for the next one. Each search uses the account that searched longest ago; a banned account is skipped and the others keep searching.",
 
   form: {
-    addTitle: "Add an account",
-    changeTitle: "Change the password of {label}",
+    title: "Add an account",
     label: "Name",
     labelPlaceholder: "e.g. Test account 2",
-    memberId: "MileagePlus number or email",
-    memberIdPlaceholder: "AB123456",
-    password: "Password",
-    hint: "The password is kept encrypted on the search computer only. It is never shown again, not even here.",
+    hint: "Only a name for the team. No password is asked for or stored: you sign in on the search computer.",
     add: "Add account",
-    save: "Save and sign in",
-    cancel: "Cancel",
-    added: "{label} was added. The search computer is signing in to it.",
-    changed: "Saved. The search computer is signing in to {label} again.",
+    added: "{label} was added. Press “Sign in” and sign in on the search computer.",
   },
 
   list: "Accounts",
   states: {
-    ready: "Ready",
-    signing_in: "Signing in…",
-    needs_code: "Needs a code",
-    needs_password: "Needs password",
+    needs_sign_in: "Needs sign-in",
+    signing_in: "Waiting for sign-in…",
+    ready: "Signed in",
     banned: "Banned",
   },
   hints: {
-    signing_in: "The search computer is signing in to United with the saved password.",
-    needs_code:
-      "United sent a verification code to the account's phone or email. Type it here within 10 minutes.",
-    needs_password: "Type the number and password again; United did not accept them.",
+    needs_sign_in: "Press “Sign in”: its Chrome window opens on the search computer.",
+    signing_in:
+      "Sign in in the Chrome window on the search computer, including any code United sends. It turns green once United shows flights.",
   },
+  windowOpen: "window open, closes {time} without searches",
+  windowClosed: "window closed; it opens again with the next search",
   banReasons: {
     locked: "United locked this account.",
     robot_check: "United asked this account to prove it is a person.",
@@ -44,42 +37,36 @@ export const adminAccounts = {
   lastSearch: "last search {time}",
   neverSearched: "no searches yet",
 
-  code: {
-    label: "Code from United for {label}",
-    placeholder: "Code",
-    submit: "Send code",
-    done: "Code sent to United for {label}.",
-  },
-
-  signInNow: "Sign in now",
-  signInNowFor: "Sign in {label} now",
-  signInStarted: "The search computer is signing in to {label}.",
-  changePassword: "Change password",
-  changePasswordFor: "Change the password of {label}",
+  signIn: "Sign in",
+  signInFor: "Sign in to {label} on the search computer",
+  signInOpened: "{label}'s window is open on the search computer. Sign in there.",
+  closeWindow: "Close window",
+  closeWindowFor: "Close the window of {label}",
+  windowClosedDone: "{label}'s window was closed. It stays signed in.",
   clearBan: "Clear ban",
   clearBanFor: "Clear the ban of {label}",
   removeFor: "Remove {label}",
 
   confirmClear: {
     title: "Use {label} again?",
-    body: "Only after you checked the account on united.com. If United still takes it for a robot, it will ban it again.",
+    body: "Only after you checked the account on united.com. It needs a new sign-in. If United still takes it for a robot, it will ban it again.",
     confirm: "Clear ban",
-    done: "{label} can search again.",
+    done: "{label} can be signed in again.",
   },
   confirmRemove: {
     title: "Remove {label}?",
-    body: "The account, its saved password and its browser session are deleted from the search computer. The United account itself is not touched.",
+    body: "Its window closes and its browser profile (the United session) is deleted from the search computer. The United account itself is not touched.",
     confirm: "Remove",
     done: "{label} was removed.",
   },
 
   empty: {
     title: "No United accounts yet",
-    body: "Add the accounts the searches should use, with their number and password.",
+    body: "Add the accounts the searches should use, then sign in to each one on the search computer.",
   },
   offline: {
     title: "The search computer is not running",
-    body: "Members cannot search until it runs. Start it on the computer that runs the website with:",
+    body: "Members cannot search until it runs. Start it on the search computer with:",
     command: "npm run worker",
   },
   machineBlocked: {
@@ -96,8 +83,9 @@ export const adminAccounts = {
     machineBody: "No account can search from it right now.",
     offline: "The search computer is not running",
     offlineBody: "Members cannot search until someone starts it.",
-    code: "United is waiting for a code",
-    codeBody: "Type the code United sent for {accounts}.",
+    signIn: "Nobody is signed in to United",
+    signInBody:
+      "Members cannot search until someone signs in to an account on the search computer.",
     action: "Open United accounts",
   },
 };

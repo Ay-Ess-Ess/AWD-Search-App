@@ -1,18 +1,12 @@
 /**
  * Live search through the United search worker. It calls the website's own
  * /api/united routes, which pass each request on to the worker program on
- * this computer (see src/app/api/united and worker/).
+ * the home computer (see src/app/api/united and worker/).
  *
- * Permissions are checked with `authorize` before every call (the demo
- * session today). The routes themselves cannot see who is signed in until a
- * real sign-in exists, so they must get the same checks then.
+ * Permissions are checked with `authorize` before every call on demo data;
+ * on the database the routes check the signed-in person themselves.
  */
-import type {
-  AwardAccountInput,
-  AwardSearchResult,
-  AwardWorkerStatus,
-  LiveSearchStatus,
-} from "@/core/award-search";
+import type { AwardSearchResult, AwardWorkerStatus, LiveSearchStatus } from "@/core/award-search";
 import { AppError } from "@/core/errors";
 import type { Permission } from "@/core/permissions";
 import type { Id, LegQuery } from "@/core/types";
@@ -21,8 +15,8 @@ import type { LiveSearchPort } from "../ports";
 const API = "/api/united";
 /** A search waits its turn and then loads United's page: allow a few minutes. */
 const SEARCH_TIMEOUT_MS = 4 * 60_000;
-/** Typing a verification code waits for United's answer. */
-const ACTION_TIMEOUT_MS = 60_000;
+/** Opening a Chrome window on the worker computer takes a few seconds. */
+const ACTION_TIMEOUT_MS = 30_000;
 
 type Authorize = (permission: Permission) => Promise<void>;
 
@@ -98,13 +92,10 @@ export function createWorkerLiveSearchPort(authorize: Authorize): LiveSearchPort
       return { online: true, worker: answer.body as AwardWorkerStatus };
     },
 
-    addAccount: (input: AwardAccountInput) => accountAction("accounts", "POST", input),
-    changePassword: (accountId: Id, input: AwardAccountInput) =>
-      accountAction(`${accountPath(accountId)}/password`, "POST", input),
+    addAccount: (label: string) => accountAction("accounts", "POST", { label }),
     removeAccount: (accountId: Id) => accountAction(accountPath(accountId), "DELETE"),
-    signInNow: (accountId: Id) => accountAction(`${accountPath(accountId)}/sign-in`, "POST"),
-    submitCode: (accountId: Id, code: string) =>
-      accountAction(`${accountPath(accountId)}/code`, "POST", { code }),
+    openSignIn: (accountId: Id) => accountAction(`${accountPath(accountId)}/sign-in`, "POST"),
+    closeWindow: (accountId: Id) => accountAction(`${accountPath(accountId)}/close-window`, "POST"),
     clearBan: (accountId: Id) => accountAction(`${accountPath(accountId)}/clear-ban`, "POST"),
   };
 }

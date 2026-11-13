@@ -1821,30 +1821,31 @@ describe("live search (demo)", () => {
   it("lets only people who manage accounts see and change them", async () => {
     const member = await setupSignedIn(MEMBER);
     await expectCode(member.source.liveSearch.getStatus(), "forbidden");
-    await expectCode(
-      member.source.liveSearch.addAccount({ label: "X", memberId: "AB1234", password: "p" }),
-      "forbidden",
-    );
+    await expectCode(member.source.liveSearch.addAccount("X"), "forbidden");
 
     const { source } = await setupSignedIn(ADMIN);
-    await source.liveSearch.addAccount({
-      label: "Test account 3",
-      memberId: "XY987654",
-      password: "secret",
-    });
-    const status = await source.liveSearch.getStatus();
-    if (!status.online) throw new Error("The demo worker is always online.");
-    const added = status.worker.accounts.find((account) => account.label === "Test account 3");
-    expect(added?.memberHint).toBe("••••7654");
-    expect(added?.state).toBe("ready");
-    // The password is never part of what the website sees.
-    expect(JSON.stringify(status)).not.toContain("secret");
+    await source.liveSearch.addAccount("Test account 3");
+    const accountsOf = async () => {
+      const status = await source.liveSearch.getStatus();
+      if (!status.online) throw new Error("The demo worker is always online.");
+      return status.worker.accounts;
+    };
+    const added = (await accountsOf()).find((account) => account.label === "Test account 3");
+    if (added === undefined) throw new Error("The account was not added.");
+    // A new account needs a person to sign in first; then its window stays open.
+    expect(added.state).toBe("needs_sign_in");
+    await source.liveSearch.openSignIn(added.id);
+    const signedIn = (await accountsOf()).find((account) => account.id === added.id);
+    expect(signedIn?.state).toBe("ready");
+    expect(signedIn?.windowClosesAt).not.toBeNull();
 
-    await source.liveSearch.removeAccount(added?.id ?? "");
-    const after = await source.liveSearch.getStatus();
-    expect(after.online && after.worker.accounts.map((account) => account.label)).not.toContain(
-      "Test account 3",
-    );
+    await source.liveSearch.closeWindow(added.id);
+    const closed = (await accountsOf()).find((account) => account.id === added.id);
+    expect(closed?.state).toBe("ready");
+    expect(closed?.windowClosesAt).toBeNull();
+
+    await source.liveSearch.removeAccount(added.id);
+    expect((await accountsOf()).map((account) => account.label)).not.toContain("Test account 3");
   });
 
   it("refuses a search on an airline that is switched off", async () => {

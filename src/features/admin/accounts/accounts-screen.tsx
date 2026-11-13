@@ -2,10 +2,11 @@
 
 /**
  * Admin → United accounts: the accounts the live search runs with. Admins
- * add an account with its MileagePlus number and password (the search
- * computer signs in by itself), type a verification code when United asks
- * for one, see which accounts United banned and clear a ban after checking
- * the account. The list reloads by itself, quickly while signing in.
+ * add an account by name and press "Sign in": its Chrome window opens on the
+ * search computer, where a person signs in by hand once. They also see when
+ * each window closes, which accounts United banned, and clear a ban after
+ * checking the account. The list reloads by itself, quickly while a window
+ * waits for someone to sign in.
  */
 import { useState } from "react";
 import { Banner } from "@/components/ui/banner";
@@ -17,9 +18,10 @@ import { formatRelativeTime } from "@/core/format";
 import type { Id } from "@/core/types";
 import {
   useClearAccountBan,
+  useCloseAccountWindow,
   useLiveSearchStatus,
+  useOpenAccountSignIn,
   useRemoveAwardAccount,
-  useSignInAccountNow,
 } from "@/data/hooks";
 import { CardListSkeleton } from "@/features/admin/dashboard/card-list-skeleton";
 import { LoadError } from "@/features/shell/load-error";
@@ -31,6 +33,8 @@ import { AddAccountForm } from "./add-account-form";
 
 type ConfirmRequest = Extract<AccountRequest, { kind: "clear_ban" | "remove" }>;
 
+const MINUTES_PER_HOUR = 60;
+
 export function AccountsScreen() {
   const t = useT();
   const texts = t.adminAccounts;
@@ -38,26 +42,26 @@ export function AccountsScreen() {
   const toast = useToast();
   const reportError = useReportError();
   const status = useLiveSearchStatus();
-  const signInNow = useSignInAccountNow();
+  const openSignIn = useOpenAccountSignIn();
+  const closeWindow = useCloseAccountWindow();
   const clearBan = useClearAccountBan();
   const removeAccount = useRemoveAwardAccount();
 
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [signingIn, setSigningIn] = useState<Id | null>(null);
+  const [working, setWorking] = useState<Id | null>(null);
 
   function handleAsk(request: AccountRequest) {
-    if (request.kind === "sign_in") {
+    if (request.kind === "sign_in" || request.kind === "close_window") {
       const { account } = request;
-      setSigningIn(account.id);
-      signInNow.mutate(account.id, {
+      const mutation = request.kind === "sign_in" ? openSignIn : closeWindow;
+      const done = request.kind === "sign_in" ? texts.signInOpened : texts.windowClosedDone;
+      setWorking(account.id);
+      mutation.mutate(account.id, {
         onSuccess: () =>
-          toast.show({
-            title: fill(texts.signInStarted, { label: account.label }),
-            tone: "neutral",
-          }),
+          toast.show({ title: fill(done, { label: account.label }), tone: "neutral" }),
         onError: reportError,
-        onSettled: () => setSigningIn(null),
+        onSettled: () => setWorking(null),
       });
       return;
     }
@@ -115,7 +119,7 @@ export function AccountsScreen() {
             account={account}
             dailyLimit={dailyLimit}
             now={now}
-            busy={signingIn === account.id}
+            busy={working === account.id}
             onAsk={handleAsk}
           />
         ))}
@@ -129,7 +133,12 @@ export function AccountsScreen() {
 
   return (
     <>
-      <PageHeader title={texts.title} description={texts.description} />
+      <PageHeader
+        title={texts.title}
+        description={fill(texts.description, {
+          hours: status.data?.online ? status.data.worker.idleMinutes / MINUTES_PER_HOUR : 2,
+        })}
+      />
 
       {machineBlock !== null ? (
         <Banner tone="danger" title={texts.machineBlocked.title}>

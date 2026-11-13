@@ -22,20 +22,18 @@ import { useNow } from "@/lib/use-now";
 
 /**
  * The badge of "United accounts": "!" in red when something needs an admin
- * (the worker is not running, United refuses it, banned an account, wants a
- * code or a new password); otherwise ready accounts / all.
+ * (the worker is not running, United refuses it or banned an account, or
+ * nobody is signed in to any account); otherwise signed-in accounts / all.
  */
 function accountsBadge(status: LiveSearchStatus | undefined): Pick<Section, "badge" | "alert"> {
   if (status === undefined) return {};
   if (!status.online) return { badge: "!", alert: true };
   const { accounts, machineBlock } = status.worker;
-  const needsAdmin = accounts.some(
-    (account) => account.state !== "ready" && account.state !== "signing_in",
-  );
-  if (machineBlock !== null || needsAdmin) {
+  const ready = accounts.filter((account) => account.state === "ready").length;
+  const banned = accounts.some((account) => account.state === "banned");
+  if (machineBlock !== null || banned || (accounts.length > 0 && ready === 0)) {
     return { badge: "!", alert: true };
   }
-  const ready = accounts.filter((account) => account.state === "ready").length;
   return { badge: `${ready}/${accounts.length}` };
 }
 

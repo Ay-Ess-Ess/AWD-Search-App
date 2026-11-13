@@ -2,8 +2,8 @@
 
 /**
  * The red card at the top of the dashboard when live search needs an admin:
- * United banned one or more accounts, refuses the search computer or waits
- * for a verification code, or the search computer is not running. Nothing
+ * United banned one or more accounts or refuses the search computer, nobody
+ * is signed in to any account, or the search computer is not running. Nothing
  * is shown otherwise, and nothing for people who may not manage the accounts.
  */
 import { ButtonLink } from "@/components/ui/button";
@@ -26,12 +26,10 @@ function useAlertText(): { title: string; body: string } | null {
   }
   const banned = bannedAccounts(status.data.worker);
   if (banned.length === 0) {
-    const waiting = status.data.worker.accounts.filter((account) => account.state === "needs_code");
-    if (waiting.length === 0) return null;
-    return {
-      title: texts.code,
-      body: fill(texts.codeBody, { accounts: waiting.map((account) => account.label).join(", ") }),
-    };
+    const { accounts } = status.data.worker;
+    const nobodySignedIn =
+      accounts.length > 0 && !accounts.some((account) => account.state === "ready");
+    return nobodySignedIn ? { title: texts.signIn, body: texts.signInBody } : null;
   }
   const title = fill(plural(banned.length, { one: texts.one, other: texts.other }), {
     count: banned.length,

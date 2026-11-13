@@ -124,19 +124,15 @@ export const search = {
       },
       no_account: {
         title: "No {airline} account is ready",
-        body: "An admin has to sign in a team account under Admin → United accounts.",
+        body: "An admin has to sign in to a team account on the search computer (Admin → United accounts).",
       },
       machine_blocked: {
         title: "{airline} is refusing the search computer",
         body: "Try again later, or open {airline}'s own site meanwhile.",
       },
-      sign_in_failed: {
-        title: "{airline} did not accept the team account's password",
-        body: "An admin has to type the password again under Admin → United accounts.",
-      },
-      needs_code: {
-        title: "{airline} wants a verification code",
-        body: "An admin has to type the code {airline} sent under Admin → United accounts, then try again.",
+      signed_out: {
+        title: "{airline} signed the team account out",
+        body: "An admin has to sign in to it again on the search computer. Try again: another account may be signed in.",
       },
       banned: {
         title: "{airline} blocked the account used for this search",

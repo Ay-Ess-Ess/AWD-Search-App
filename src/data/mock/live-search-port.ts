@@ -1,15 +1,12 @@
 /**
  * Live search in the demo: two pretend United accounts kept in memory and
  * invented results (the same ones the demo extension "reads") after a short
- * wait. The demo never bans an account and never asks for a code, and it
- * does not keep the passwords typed into it.
+ * wait. The demo never bans an account, and "Sign in" signs in at once.
  */
 import {
   canSearchWith,
   hasLiveSearch,
-  memberHint,
   type AwardAccount,
-  type AwardAccountInput,
   type AwardSearchResult,
 } from "@/core/award-search";
 import { AppError } from "@/core/errors";
@@ -19,29 +16,33 @@ import { simulateCapturedOptions } from "./capture";
 import type { MockStore } from "./store";
 
 const DEMO_DAILY_LIMIT = 60;
-const DEMO_ACCOUNTS = [
-  { label: "Demo account 1", memberId: "DEMO001234" },
-  { label: "Demo account 2", memberId: "DEMO005678" },
-];
+const DEMO_IDLE_MINUTES = 120;
+const MS_PER_MINUTE = 60_000;
+const DEMO_LABELS = ["Demo account 1", "Demo account 2"];
+
+/** When a window used at `now` would close. */
+function idleEnd(now: Date): string {
+  return new Date(now.getTime() + DEMO_IDLE_MINUTES * MS_PER_MINUTE).toISOString();
+}
 
 export interface LiveSearchPortOptions {
   /** How long a search pretends to take, in milliseconds. */
   searchDelayMs: number;
 }
 
-function newAccount(id: Id, label: string, memberId: string, createdAt: Date): AwardAccount {
+function newAccount(id: Id, label: string, createdAt: Date, signedIn: boolean): AwardAccount {
   return {
     id,
     label,
-    memberHint: memberHint(memberId),
-    state: "ready",
+    state: signedIn ? "ready" : "needs_sign_in",
     signInMessage: null,
     bannedReason: null,
     bannedAt: null,
     bannedMessage: null,
-    signedInAt: createdAt.toISOString(),
+    signedInAt: signedIn ? createdAt.toISOString() : null,
     lastSearchAt: null,
     searchesToday: 0,
+    windowClosesAt: signedIn ? idleEnd(createdAt) : null,
     createdAt: createdAt.toISOString(),
   };
 }
@@ -62,8 +63,8 @@ export function createLiveSearchPort(
   let accounts: AwardAccount[] | null = null;
 
   function accountsAt(now: Date): AwardAccount[] {
-    accounts ??= DEMO_ACCOUNTS.map((demo, index) =>
-      newAccount(`demo-account-${index + 1}`, demo.label, demo.memberId, now),
+    accounts ??= DEMO_LABELS.map((label, index) =>
+      newAccount(`demo-account-${index + 1}`, label, now, true),
     );
     return accounts;
   }
@@ -94,6 +95,7 @@ export function createLiveSearchPort(
       const searchedAt = prepared.now.toISOString();
       account.lastSearchAt = searchedAt;
       account.searchesToday += 1;
+      account.windowClosesAt = idleEnd(prepared.now);
 
       // The same flight always "finds" the same options.
       const search: Search = {
@@ -123,28 +125,15 @@ export function createLiveSearchPort(
           accounts: structuredClone(accountsAt(call.now)),
           machineBlock: null,
           dailyLimit: DEMO_DAILY_LIMIT,
+          idleMinutes: DEMO_IDLE_MINUTES,
         },
       })),
 
-    addAccount: (input: AwardAccountInput) =>
+    addAccount: (label: string) =>
       store.read("accounts.manage", (call) => {
-        const label = input.label.trim();
-        if (label === "" || input.memberId.trim() === "" || input.password === "") {
-          throw new AppError("invalid_input");
-        }
-        accountsAt(call.now).push(newAccount(call.newId(), label, input.memberId, call.now));
-      }),
-
-    changePassword: (accountId: Id, input: AwardAccountInput) =>
-      store.read("accounts.manage", (call) => {
-        const account = findAccount(accountsAt(call.now), accountId);
-        if (input.label.trim() === "" || input.password === "") {
-          throw new AppError("invalid_input");
-        }
-        account.label = input.label.trim();
-        account.memberHint = memberHint(input.memberId);
-        account.signInMessage = null;
-        if (account.state !== "banned") account.state = "ready";
+        const trimmed = label.trim();
+        if (trimmed === "") throw new AppError("invalid_input");
+        accountsAt(call.now).push(newAccount(call.newId(), trimmed, call.now, false));
       }),
 
     removeAccount: (accountId: Id) =>
@@ -154,29 +143,26 @@ export function createLiveSearchPort(
         accounts = list.filter((account) => account.id !== accountId);
       }),
 
-    // The demo has no United to sign in to: the account is ready at once.
-    signInNow: (accountId: Id) =>
+    // The demo has no window to open: the account is signed in at once.
+    openSignIn: (accountId: Id) =>
       store.read("accounts.manage", (call) => {
         const account = findAccount(accountsAt(call.now), accountId);
         if (account.state === "banned") throw new AppError("conflict");
         account.state = "ready";
         account.signInMessage = null;
         account.signedInAt = call.now.toISOString();
+        account.windowClosesAt = idleEnd(call.now);
       }),
 
-    submitCode: (accountId: Id, code: string) =>
+    closeWindow: (accountId: Id) =>
       store.read("accounts.manage", (call) => {
-        const account = findAccount(accountsAt(call.now), accountId);
-        if (account.state !== "needs_code") throw new AppError("conflict");
-        if (code.trim() === "") throw new AppError("invalid_input");
-        account.state = "ready";
-        account.signInMessage = null;
+        findAccount(accountsAt(call.now), accountId).windowClosesAt = null;
       }),
 
     clearBan: (accountId: Id) =>
       store.read("accounts.manage", (call) => {
         const account = findAccount(accountsAt(call.now), accountId);
-        account.state = "ready";
+        account.state = "needs_sign_in";
         account.bannedReason = null;
         account.bannedAt = null;
         account.bannedMessage = null;

@@ -1,6 +1,6 @@
 /**
- * The United accounts: add, remove, change the password, change state,
- * count searches, and pick the account for the next search.
+ * The United accounts: add, remove, change state, count searches, and pick
+ * the account for the next search.
  */
 import { rm } from "node:fs/promises";
 import type {
@@ -9,10 +9,17 @@ import type {
   BanReason,
   MachineBlock,
 } from "../src/core/award-search";
-import { canSearchWith, memberHint } from "../src/core/award-search";
+import { canSearchWith } from "../src/core/award-search";
 import { WORKER_CONFIG } from "./config";
-import { openCredentials, sealCredentials, type Credentials } from "./secrets";
 import { changeState, profileDir, readState, type StoredAccount } from "./store";
+
+/** When each open window closes if no search uses it (set by sessions.ts). */
+const windowCloseTimes = new Map<string, number>();
+
+export function setWindowCloseTime(accountId: string, at: number | null): void {
+  if (at === null) windowCloseTimes.delete(accountId);
+  else windowCloseTimes.set(accountId, at);
+}
 
 /** Today on the worker computer, e.g. "2026-11-13". */
 function today(): string {
@@ -24,10 +31,13 @@ function nowIso(): string {
 }
 
 export function toPublicAccount(account: StoredAccount): AwardAccount {
-  // The encrypted password never leaves the worker.
-  const { countedDay, countOnDay, credentials, ...rest } = account;
-  void credentials;
-  return { ...rest, searchesToday: countedDay === today() ? countOnDay : 0 };
+  const { countedDay, countOnDay, ...rest } = account;
+  const closesAt = windowCloseTimes.get(account.id);
+  return {
+    ...rest,
+    searchesToday: countedDay === today() ? countOnDay : 0,
+    windowClosesAt: closesAt === undefined ? null : new Date(closesAt).toISOString(),
+  };
 }
 
 export function listAccounts(): AwardAccount[] {
@@ -39,18 +49,11 @@ export function findAccount(id: string): AwardAccount | null {
   return account ? toPublicAccount(account) : null;
 }
 
-/** The account's member number and password, or null when there are none (or unreadable). */
-export function credentialsOf(id: string): Credentials | null {
-  const account = readState().accounts.find((candidate) => candidate.id === id);
-  return account?.credentials ? openCredentials(account.credentials) : null;
-}
-
-export async function addAccount(label: string, credentials: Credentials): Promise<AwardAccount> {
+export async function addAccount(label: string): Promise<AwardAccount> {
   const account: StoredAccount = {
     id: crypto.randomUUID(),
     label,
-    memberHint: memberHint(credentials.memberId),
-    state: "ready",
+    state: "needs_sign_in",
     signInMessage: null,
     bannedReason: null,
     bannedAt: null,
@@ -60,7 +63,6 @@ export async function addAccount(label: string, credentials: Credentials): Promi
     createdAt: nowIso(),
     countedDay: null,
     countOnDay: 0,
-    credentials: sealCredentials(credentials),
   };
   await changeState((draft) => {
     draft.accounts.push(account);
@@ -68,7 +70,7 @@ export async function addAccount(label: string, credentials: Credentials): Promi
   return toPublicAccount(account);
 }
 
-/** Removes the account, its saved password and its browser session. */
+/** Removes the account and its browser profile (United's session). */
 export async function removeAccount(id: string): Promise<void> {
   await changeState((draft) => {
     draft.accounts = draft.accounts.filter((account) => account.id !== id);
@@ -83,17 +85,7 @@ function changeAccount(id: string, change: (account: StoredAccount) => void): Pr
   });
 }
 
-/** New number and password. A banned account stays banned until an admin clears it. */
-export function setCredentials(id: string, label: string, credentials: Credentials): Promise<void> {
-  return changeAccount(id, (account) => {
-    account.label = label;
-    account.memberHint = memberHint(credentials.memberId);
-    account.credentials = sealCredentials(credentials);
-    account.signInMessage = null;
-    if (account.state !== "banned") account.state = "ready";
-  });
-}
-
+/** A banned account keeps its ban until an admin clears it. */
 export function setState(
   id: string,
   state: Exclude<AwardAccountState, "banned">,
@@ -101,9 +93,9 @@ export function setState(
 ): Promise<void> {
   return changeAccount(id, (account) => {
     if (account.state === "banned") return;
+    if (state === "ready" && account.state !== "ready") account.signedInAt = nowIso();
     account.state = state;
     account.signInMessage = message;
-    if (state === "ready" && message === null) account.signedInAt = nowIso();
   });
 }
 
@@ -116,10 +108,10 @@ export function markBanned(id: string, reason: BanReason, message: string | null
   });
 }
 
-/** An admin checked a banned account: it may search again (it signs in again if needed). */
+/** An admin checked a banned account: it needs a new sign-in before it searches again. */
 export function clearBan(id: string): Promise<void> {
   return changeAccount(id, (account) => {
-    account.state = account.credentials ? "ready" : "needs_password";
+    account.state = "needs_sign_in";
     account.bannedReason = null;
     account.bannedAt = null;
     account.bannedMessage = null;
@@ -135,14 +127,11 @@ export function countSearch(id: string): Promise<void> {
   });
 }
 
-/** Sign-ins and code requests do not survive a restart of the worker. */
+/** A sign-in window does not survive a restart of the worker. */
 export function resetInterruptedSignIns(): Promise<void> {
   return changeState((draft) => {
     for (const account of draft.accounts) {
-      if (account.state === "signing_in" || account.state === "needs_code") {
-        account.state = account.credentials ? "ready" : "needs_password";
-        account.signInMessage = null;
-      }
+      if (account.state === "signing_in") account.state = "needs_sign_in";
     }
   });
 }

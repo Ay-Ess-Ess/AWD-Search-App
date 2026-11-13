@@ -1,8 +1,8 @@
 /**
  * Passes the website's live-search requests on to the United search worker
  * on this computer (see worker/). Only the worker's own routes go through,
- * and the shared secret never leaves the server. United passwords pass
- * through here to the worker, which keeps them encrypted and never returns them.
+ * and the shared secret never leaves the server. No United password ever
+ * passes through here: a person signs in by hand on the worker computer.
  *
  * On the database (DATA_SOURCE "api") every request needs a signed-in team
  * member: searching needs "workspace.use", everything about the accounts
@@ -24,7 +24,7 @@ const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^status$/ },
   { method: "POST", path: /^accounts$/ },
   { method: "DELETE", path: /^accounts\/[\w-]{1,64}$/ },
-  { method: "POST", path: /^accounts\/[\w-]{1,64}\/(password|sign-in|code|clear-ban)$/ },
+  { method: "POST", path: /^accounts\/[\w-]{1,64}\/(sign-in|close-window|clear-ban)$/ },
   { method: "POST", path: /^search$/ },
 ];
 

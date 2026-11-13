@@ -10,7 +10,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import type { AwardAccountInput, LiveSearchStatus } from "@/core/award-search";
+import type { LiveSearchStatus } from "@/core/award-search";
 import type {
   ExtensionState,
   Id,
@@ -193,16 +193,14 @@ export function useResetPassword() {
 // Live search
 // ---------------------------------------------------------------------------
 
-/** How often the accounts list reloads: quickly while the worker is signing in or waits for a code. */
+/** How often the accounts list reloads: quickly while a window waits for someone to sign in. */
 const SIGNING_IN_REFRESH_MS = 3_000;
 const ACCOUNTS_REFRESH_MS = 15_000;
 
 function isSigningIn(status: LiveSearchStatus | undefined): boolean {
   return (
     status?.online === true &&
-    status.worker.accounts.some(
-      (account) => account.state === "signing_in" || account.state === "needs_code",
-    )
+    status.worker.accounts.some((account) => account.state === "signing_in")
   );
 }
 
@@ -230,26 +228,8 @@ export function useSearchFlight() {
 export function useAddAwardAccount() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: AwardAccountInput) => getDataSource().liveSearch.addAccount(input),
+    mutationFn: (label: string) => getDataSource().liveSearch.addAccount(label),
     onSuccess: () => reload(client, ["liveSearch"]),
-  });
-}
-
-export function useChangeAccountPassword() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { accountId: Id; account: AwardAccountInput }) =>
-      getDataSource().liveSearch.changePassword(input.accountId, input.account),
-    onSuccess: () => reload(client, ["liveSearch"]),
-  });
-}
-
-export function useSubmitAccountCode() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (input: { accountId: Id; code: string }) =>
-      getDataSource().liveSearch.submitCode(input.accountId, input.code),
-    onSettled: () => reload(client, ["liveSearch"]),
   });
 }
 
@@ -261,10 +241,19 @@ export function useRemoveAwardAccount() {
   });
 }
 
-export function useSignInAccountNow() {
+/** Opens the account's window on the worker computer for a person to sign in. */
+export function useOpenAccountSignIn() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (accountId: Id) => getDataSource().liveSearch.signInNow(accountId),
+    mutationFn: (accountId: Id) => getDataSource().liveSearch.openSignIn(accountId),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
+export function useCloseAccountWindow() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (accountId: Id) => getDataSource().liveSearch.closeWindow(accountId),
     onSuccess: () => reload(client, ["liveSearch"]),
   });
 }
