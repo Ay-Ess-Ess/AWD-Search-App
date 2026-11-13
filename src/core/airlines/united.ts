@@ -1,4 +1,4 @@
-import type { SearchQuery } from "../types";
+import type { LegQuery } from "../types";
 import type { AirlineSite } from "./site";
 
 /**
@@ -17,9 +17,15 @@ import type { AirlineSite } from "./site";
  *   tqp=A  present on every award link United itself produces
  *   sc, taxng, newHP, clm, st   display defaults that United's own links carry
  *
+ * Round trips and multi-city trips: every flight is opened as its own one-way
+ * search. United prices award flights one direction at a time, so the miles
+ * are the same, and the one-way link is the only format confirmed so far.
+ * (A round-trip link would add "r" for the return day and change "tt"; the
+ * published guides disagree on its values, so it is not used.)
+ *
  * The cabin is deliberately NOT sent: United lists every cabin as a column on
  * the same results page, and the cabin codes for award searches are not
- * confirmed. The cabin chosen on our search form is used on our own board.
+ * confirmed. The cabin chosen on our search form is kept with the search.
  *
  * Good to know: since 2026 United only shows miles prices to signed-in
  * members, and prices differ by account (cardholders and elites pay less).
@@ -30,7 +36,7 @@ export const united: AirlineSite = {
   code: "united",
   version: "1.0.0",
 
-  buildSearchUrl(query: SearchQuery): string {
+  buildSearchUrl(query: LegQuery): string {
     const parameters = new URLSearchParams({
       f: query.origin,
       t: query.destination,

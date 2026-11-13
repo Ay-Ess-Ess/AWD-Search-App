@@ -21,7 +21,7 @@ import {
 import { ROUNDING_STEPS, type Id, type PriceRule, type PriceRuleDraft } from "@/core/types";
 import type { PriceRulesPort } from "../ports";
 import { recordAudit } from "./audit-log";
-import { ruleTarget, ruleValues } from "./audit-wording";
+import { ruleTarget, ruleValues } from "@/core/audit-wording";
 import { requireAirline } from "./lookups";
 import type { MockState } from "./state";
 import type { Call, MockStore } from "./store";

@@ -27,6 +27,11 @@ export class AppError extends Error {
   }
 }
 
+/** True for one of the codes above, e.g. when it arrives from the server as text. */
+export function isAppErrorCode(value: unknown): value is AppErrorCode {
+  return typeof value === "string" && (APP_ERROR_CODES as readonly string[]).includes(value);
+}
+
 /** The code of any thrown value: an AppError keeps its code, anything else is "unknown". */
 export function errorCode(error: unknown): AppErrorCode {
   return error instanceof AppError ? error.code : "unknown";

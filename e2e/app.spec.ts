@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { fill } from "../src/i18n";
 import { ACCOUNTS, chooseDaysFromToday, openAs, t } from "./helpers";
 
@@ -50,41 +50,176 @@ test.describe("opening the site", () => {
 });
 
 test.describe("searching", () => {
-  test("the airline button opens its award search with the trip filled in", async ({
-    page,
-    context,
-  }) => {
+  /** The fields of one flight, found by the title above them ("Outbound", "Flight 2"). */
+  function flight(page: Page, title: string): Locator {
+    return page.getByRole("group", { name: title, exact: true });
+  }
+
+  /** Types a code into From or To of a flight and picks the airport from the list. */
+  async function chooseAirport(page: Page, scope: Locator, label: string, code: string) {
+    await scope.getByRole("combobox", { name: label }).fill(code);
+    await page
+      .getByRole("option", { name: new RegExp(code) })
+      .first()
+      .click();
+  }
+
+  /** The award search address United opens for one flight. */
+  function unitedUrl(origin: string, destination: string, date: string): string {
+    return `https://www.united.com/en/us/fsr/choose-flights?f=${origin}&t=${destination}&d=${date}&tt=1&at=1&sc=7&px=1&taxng=1&newHP=True&clm=7&st=bestmatches&tqp=A`;
+  }
+
+  /** The quiet link that opens United's own site in a new tab. */
+  const unitedButton = (page: Page) =>
+    page.getByRole("link", { name: fill(t.search.live.openSiteLabel, { airline: "United" }) });
+  /** The lime button that runs the live search (demo results in the test build). */
+  const liveButton = (page: Page) =>
+    page.getByRole("button", { name: fill(t.search.live.searchLabel, { airline: "United" }) });
+  const results = (page: Page) => page.getByRole("region", { name: t.search.results.heading });
+  const tripSteps = (page: Page) =>
+    page.getByRole("region", { name: fill(t.search.trip.heading, { airline: "United" }) });
+  const recentSearches = (page: Page) =>
+    page.getByRole("region", { name: t.search.recent.heading });
+
+  test.beforeEach(async ({ context }) => {
     // A test must never contact the real airline.
     await context.route("https://www.united.com/**", (route) =>
       route.fulfill({ status: 200, contentType: "text/html", body: "<title>stub</title>" }),
     );
-    await openAs(page, ACCOUNTS.member);
-
-    await page.getByRole("combobox", { name: t.search.form.from }).fill("EWR");
-    await page.getByRole("option", { name: /EWR/ }).first().click();
-    await page.getByRole("combobox", { name: t.search.form.to }).fill("LHR");
-    await page.getByRole("option", { name: /LHR/ }).first().click();
-    const date = dayFromToday(30);
-    await chooseDaysFromToday(page, 30);
-
-    const united = page.getByRole("link", {
-      name: fill(t.search.airlines.openOn, { airline: "United" }),
-    });
-    await expect(united).toHaveAttribute(
-      "href",
-      `https://www.united.com/en/us/fsr/choose-flights?f=EWR&t=LHR&d=${date}&tt=1&at=1&sc=7&px=1&taxng=1&newHP=True&clm=7&st=bestmatches&tqp=A`,
-    );
-
-    const newTab = context.waitForEvent("page");
-    await united.click();
-    await (await newTab).close();
-
-    // The search is remembered under "Your recent searches".
-    const recent = page.getByRole("region", { name: t.search.recent.heading });
-    await expect(recent.getByText("EWR → LHR").first()).toBeVisible();
   });
 
-  test("an incomplete trip shows what is missing instead of opening the airline", async ({
+  test("a one-way trip opens its award search with the trip filled in", async ({
+    page,
+    context,
+  }) => {
+    await openAs(page, ACCOUNTS.member);
+    await page.getByRole("radio", { name: t.common.tripTypes.one_way }).click();
+
+    const only = flight(page, t.search.form.legTitles.single);
+    await chooseAirport(page, only, t.search.form.from, "EWR");
+    await chooseAirport(page, only, t.search.form.to, "LHR");
+    await chooseDaysFromToday(page, 30, only);
+
+    await expect(unitedButton(page)).toHaveAttribute(
+      "href",
+      unitedUrl("EWR", "LHR", dayFromToday(30)),
+    );
+    const newTab = context.waitForEvent("page");
+    await unitedButton(page).click();
+    await (await newTab).close();
+
+    // One flight needs no trip steps. The search is remembered under "Recent searches".
+    await expect(tripSteps(page)).toHaveCount(0);
+    await expect(recentSearches(page).getByText("EWR → LHR").first()).toBeVisible();
+  });
+
+  test("a round trip opens the outbound flight, then the return flight from its card", async ({
+    page,
+    context,
+  }) => {
+    await openAs(page, ACCOUNTS.member);
+    // Round trip is the default, as in the design.
+    await expect(page.getByRole("radio", { name: t.common.tripTypes.round_trip })).toBeChecked();
+
+    const outbound = flight(page, t.search.form.legTitles.outbound);
+    await chooseAirport(page, outbound, t.search.form.from, "EWR");
+    await chooseAirport(page, outbound, t.search.form.to, "LHR");
+    await chooseDaysFromToday(page, 30, outbound);
+
+    // The return flight follows the outbound airports and starts a week later.
+    const back = flight(page, t.search.form.legTitles.return);
+    for (const field of [t.search.form.from, t.search.form.to]) {
+      await expect(back.getByRole("combobox", { name: field })).toHaveCount(0);
+    }
+    await expect(back).toContainText(
+      fill(t.search.form.sameAsOutbound, { field: t.search.form.from }),
+    );
+    await expect(back).toContainText("(LHR)");
+
+    await expect(unitedButton(page)).toHaveAttribute(
+      "href",
+      unitedUrl("EWR", "LHR", dayFromToday(30)),
+    );
+    const outboundTab = context.waitForEvent("page");
+    await unitedButton(page).click();
+    await (await outboundTab).close();
+
+    const returnCard = (label: string) =>
+      tripSteps(page).getByRole("link", {
+        name: fill(label, {
+          leg: t.search.form.legTitles.return,
+          route: "LHR → EWR",
+          airline: "United",
+        }),
+      });
+    await expect(returnCard(t.search.trip.openLabel)).toHaveAttribute(
+      "href",
+      unitedUrl("LHR", "EWR", dayFromToday(37)),
+    );
+    const returnTab = context.waitForEvent("page");
+    await returnCard(t.search.trip.openLabel).click();
+    await (await returnTab).close();
+    await expect(returnCard(t.search.trip.openedLabel)).toBeVisible();
+
+    // The whole trip is remembered as one search, next to Sam's two earlier ones.
+    await expect(recentSearches(page).getByRole("listitem")).toHaveCount(3);
+    await expect(recentSearches(page).getByText("EWR ⇄ LHR")).toHaveCount(2);
+  });
+
+  test("a multi-city trip adds and removes flights", async ({ page, context }) => {
+    await openAs(page, ACCOUNTS.member);
+    await page.getByRole("radio", { name: t.common.tripTypes.multi_city }).click();
+    const removeButtons = page.getByRole("button", {
+      name: new RegExp(`^${t.search.form.removeLeg}`),
+    });
+    // A multi-city trip has two flights at least, so neither can be removed.
+    await expect(removeButtons).toHaveCount(0);
+
+    const first = flight(page, fill(t.search.form.legTitles.numbered, { number: 1 }));
+    await chooseAirport(page, first, t.search.form.from, "EWR");
+    await chooseAirport(page, first, t.search.form.to, "LHR");
+    await chooseDaysFromToday(page, 30, first);
+
+    const second = flight(page, fill(t.search.form.legTitles.numbered, { number: 2 }));
+    await chooseAirport(page, second, t.search.form.from, "LHR");
+    await chooseAirport(page, second, t.search.form.to, "CDG");
+    // The calendar of a later flight opens on the day of the flight before it.
+    await chooseDaysFromToday(page, 3, second);
+
+    // A new flight leaves from where the last one lands and flies back home.
+    await page.getByRole("button", { name: t.search.form.addLeg }).click();
+    const third = flight(page, fill(t.search.form.legTitles.numbered, { number: 3 }));
+    await expect(third.getByRole("combobox", { name: t.search.form.from })).toHaveValue(/CDG/);
+    await expect(third.getByRole("combobox", { name: t.search.form.to })).toHaveValue(/EWR/);
+    await expect(removeButtons).toHaveCount(3);
+
+    // Without flight 2 the trip is EWR → LHR, then CDG → EWR.
+    await page
+      .getByRole("button", {
+        name: fill(t.search.form.removeLegLabel, {
+          leg: fill(t.search.form.legTitles.numbered, { number: 2 }),
+        }),
+      })
+      .click();
+    await expect(removeButtons).toHaveCount(0);
+
+    const newTab = context.waitForEvent("page");
+    await unitedButton(page).click();
+    await (await newTab).close();
+    await expect(tripSteps(page).getByRole("link")).toHaveCount(2);
+    await expect(
+      tripSteps(page).getByRole("link", {
+        name: fill(t.search.trip.openLabel, {
+          leg: fill(t.search.form.legTitles.numbered, { number: 2 }),
+          route: "CDG → EWR",
+          airline: "United",
+        }),
+      }),
+    ).toHaveAttribute("href", unitedUrl("CDG", "EWR", dayFromToday(37)));
+    await expect(recentSearches(page).getByText("EWR → LHR / CDG → EWR")).toBeVisible();
+  });
+
+  test("an incomplete trip shows what is missing instead of searching", async ({
     page,
     context,
   }) => {
@@ -94,18 +229,52 @@ test.describe("searching", () => {
       opened = true;
     });
 
-    await page
-      .getByRole("link", { name: fill(t.search.airlines.openOn, { airline: "United" }) })
-      .click();
+    await liveButton(page).click();
     await expect(page.getByText(t.common.validation.airport).first()).toBeVisible();
+    await expect(results(page)).toHaveCount(0);
+    await unitedButton(page).click();
     expect(opened).toBe(false);
+  });
+
+  test("a live search shows each flight with miles, taxes and our cash price", async ({ page }) => {
+    await openAs(page, ACCOUNTS.member);
+    const outbound = flight(page, t.search.form.legTitles.outbound);
+    await chooseAirport(page, outbound, t.search.form.from, "EWR");
+    await chooseAirport(page, outbound, t.search.form.to, "LHR");
+    await chooseDaysFromToday(page, 30, outbound);
+    await liveButton(page).click();
+
+    // Both flights of the round trip are searched, one after the other.
+    const found = results(page);
+    await expect(found.getByText("EWR ⇄ LHR")).toBeVisible();
+    const returnStep = found.getByRole("button", { name: /LHR → EWR/ });
+    await expect(returnStep).toContainText(/\d+ flights?/, { timeout: 15_000 });
+
+    // Every flight shows its miles and a cash price in dollars.
+    const firstCard = found.getByRole("article").first();
+    await expect(firstCard).toContainText(t.search.results.miles);
+    await expect(firstCard).toContainText(/\$[\d,]+\.\d\d/);
+    await expect(found.getByText(/\d+ of \d+ flights/)).toBeVisible();
+
+    // "Nonstop only" can leave fewer flights; "Clear filters" brings them back.
+    await found.getByRole("button", { name: t.search.results.nonstopOnly }).click();
+    await found.getByRole("radio", { name: new RegExp(`^${t.search.results.allCabins}`) }).click();
+
+    // The return flight has its own results.
+    await returnStep.click();
+    await expect(found.getByText(/LHR to EWR/)).toBeVisible();
+    await expect(found.getByRole("article").first()).toBeVisible();
+
+    // The trip is remembered under "Recent searches" like any other search.
+    await expect(recentSearches(page).getByText("EWR ⇄ LHR")).toHaveCount(2);
   });
 
   test("recent searches show only the person's own searches", async ({ page }) => {
     await openAs(page, ACCOUNTS.member);
-    const recent = page.getByRole("region", { name: t.search.recent.heading });
-    // Sam searched London and Tokyo; Sydney belongs to Mira and Frankfurt to the owner.
-    await expect(recent.getByText("EWR → LHR")).toBeVisible();
+    const recent = recentSearches(page);
+    // Sam searched London (a round trip) and Tokyo; Sydney belongs to Mira and Frankfurt to the owner.
+    await expect(recent.getByText("EWR ⇄ LHR")).toBeVisible();
+    await expect(recent.getByText(t.common.tripTypes.round_trip)).toBeVisible();
     await expect(recent.getByRole("listitem")).toHaveCount(2);
     await expect(recent.getByText(/SYD|FRA/)).toHaveCount(0);
   });
@@ -175,7 +344,7 @@ test.describe("admin", () => {
     await page.goto("/");
     await expect(page.getByText(t.search.airlines.noneTitle)).toBeVisible();
     await expect(
-      page.getByRole("link", { name: fill(t.search.airlines.openOn, { airline: "United" }) }),
+      page.getByRole("button", { name: fill(t.search.live.searchLabel, { airline: "United" }) }),
     ).toHaveCount(0);
 
     // Look inside the table: the "Action" filter above it lists the same words.
@@ -184,5 +353,25 @@ test.describe("admin", () => {
     await expect(
       auditLog.getByText(t.common.auditActions["airline.disabled"]).first(),
     ).toBeVisible();
+  });
+
+  test("United accounts: an admin adds an account, and its password is never shown", async ({
+    page,
+  }) => {
+    await openAs(page, ACCOUNTS.admin);
+    await page.goto("/manage/accounts");
+    const list = page.getByRole("list", { name: t.adminAccounts.list });
+    await expect(list.getByText("Demo account 1")).toBeVisible();
+
+    const form = page.getByRole("form", { name: t.adminAccounts.form.addTitle });
+    await form.getByLabel(t.adminAccounts.form.label).fill("Test account 3");
+    await form.getByLabel(t.adminAccounts.form.memberId).fill("XY987654");
+    await form.getByLabel(t.adminAccounts.form.password).fill("not-shown-anywhere");
+    await form.getByRole("button", { name: t.adminAccounts.form.add }).click();
+
+    await expect(list.getByText("Test account 3")).toBeVisible();
+    await expect(list.getByText("••••7654")).toBeVisible();
+    await expect(page.getByText("not-shown-anywhere")).toHaveCount(0);
+    await expect(form.getByLabel(t.adminAccounts.form.password)).toHaveValue("");
   });
 });

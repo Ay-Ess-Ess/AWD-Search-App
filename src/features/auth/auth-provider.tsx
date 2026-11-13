@@ -13,6 +13,7 @@ import {
 import { can, type Permission } from "@/core/permissions";
 import type { Session, User } from "@/core/types";
 import { getDataSource } from "@/data";
+import { ROUTES } from "@/lib/routes";
 
 /**
  * Who is signed in.
@@ -21,9 +22,10 @@ import { getDataSource } from "@/data";
  * use the hooks at the bottom of this file. That keeps one seam for the day
  * the demo session is replaced by Supabase Auth: only this provider changes.
  *
- * There is no sign-in page for now. On demo data the session starts by
- * itself (as the team owner); the "Demo data" menu switches to another
- * person. A real sign-in comes back together with Supabase Auth.
+ * On the database, people sign in with their email and password (Supabase
+ * Auth); the sign-in form takes the place of any page while nobody is signed
+ * in. On demo data the session starts by itself (as the team owner) and the
+ * "Demo data" menu switches to another person.
  *
  * Reminder: checks made here decide what the screen SHOWS. They are not
  * protection. The data source (and later the API) checks every request.
@@ -40,6 +42,8 @@ interface AuthContextValue {
   state: AuthState;
   /** Rejects with an `AppError` ("invalid_credentials") when sign-in fails. */
   signIn: (email: string, password: string) => Promise<void>;
+  /** Signs out and loads the site again from the start. */
+  signOut: () => Promise<void>;
 }
 
 /** The current session or, on demo data, one started for the team owner. */
@@ -82,7 +86,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
-  const value = useMemo(() => ({ state, signIn }), [state, signIn]);
+  const signOut = useCallback(async () => {
+    await getDataSource().auth.signOut();
+    // A full page load: nothing of the previous person stays in memory, and
+    // pages kept alive in the background are dropped too.
+    window.location.assign(ROUTES.search);
+  }, []);
+
+  const value = useMemo(() => ({ state, signIn, signOut }), [state, signIn, signOut]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -2,11 +2,13 @@
 
 /**
  * The list of the search history, in the style of the design's audit log:
- * when it was searched, who searched, the route in monospaced capitals, and
- * the trip details (flight date, cabin, travellers, airline).
+ * when it was searched, who searched, the route in monospaced capitals
+ * ("EWR ⇄ LHR" for a round trip), and the trip details (trip type, flight
+ * days, cabin, travellers, airline).
  */
-import { formatDayLabel, formatRoute, formatShortDateTime } from "@/core/format";
+import { formatShortDateTime, formatTripRoute } from "@/core/format";
 import type { Id, Search } from "@/core/types";
+import { tripCabinsText, tripDatesText } from "@/features/shared/trip-text";
 import { plural, useT } from "@/i18n";
 
 export function HistoryTable({
@@ -26,7 +28,7 @@ export function HistoryTable({
       {searches.map((search) => (
         <li
           key={search.id}
-          className="-mt-px flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border px-4 py-[11px] text-[0.875rem] min-[860px]:grid min-[860px]:grid-cols-[110px_128px_120px_minmax(0,1fr)]"
+          className="-mt-px flex flex-wrap items-baseline gap-x-4 gap-y-1 border-t border-border px-4 py-[11px] text-[0.875rem] min-[860px]:grid min-[860px]:grid-cols-[110px_128px_168px_minmax(0,1fr)]"
         >
           <time
             dateTime={search.createdAt}
@@ -38,15 +40,14 @@ export function HistoryTable({
           <span className="flex-[0_0_128px] font-bold">
             {namesByUserId.get(search.userId) ?? t.common.unknownPerson}
           </span>
-          <span className="flex-[0_0_120px] font-mono font-bold whitespace-nowrap">
-            {formatRoute(search.origin, search.destination)}
-          </span>
+          {/* A long multi-city route wraps between airports. */}
+          <span className="flex-[0_1_168px] font-mono font-bold">{formatTripRoute(search)}</span>
           <span className="min-w-0 flex-[1_1_260px] text-fg-muted">
-            <time dateTime={search.date} className="text-fg">
-              {formatDayLabel(search.date)}
-            </time>
+            <span className="text-fg">{tripDatesText(search, t, true)}</span>
             {" · "}
-            {t.common.cabins[search.cabin]}
+            {t.common.tripTypes[search.tripType]}
+            {" · "}
+            {tripCabinsText(search, t)}
             {" · "}
             {plural(search.passengers, t.search.recent.passengers)}
             {" · "}

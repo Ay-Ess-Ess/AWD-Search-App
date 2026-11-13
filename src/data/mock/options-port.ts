@@ -4,7 +4,7 @@
  */
 import type { OptionsPort } from "../ports";
 import { recordAudit } from "./audit-log";
-import { CLEARED_OPTIONS_TARGET } from "./audit-wording";
+import { CLEARED_OPTIONS_TARGET } from "@/core/audit-wording";
 import type { MockStore } from "./store";
 
 export function createOptionsPort(store: MockStore): OptionsPort {

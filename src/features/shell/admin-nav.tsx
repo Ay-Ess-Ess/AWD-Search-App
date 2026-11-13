@@ -4,13 +4,40 @@ import type { Route } from "next";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { connectorHealth } from "@/core/airlines/health";
+import type { LiveSearchStatus } from "@/core/award-search";
 import { currentRules } from "@/core/pricing";
-import { useAirlines, useAuditLog, usePriceRules, useSearches, useTeam } from "@/data/hooks";
+import {
+  useAirlines,
+  useAuditLog,
+  useLiveSearchStatus,
+  usePriceRules,
+  useSearches,
+  useTeam,
+} from "@/data/hooks";
 import { useCan } from "@/features/auth/auth-provider";
 import { useT } from "@/i18n";
 import { cn } from "@/lib/cn";
 import { ROUTES } from "@/lib/routes";
 import { useNow } from "@/lib/use-now";
+
+/**
+ * The badge of "United accounts": "!" in red when something needs an admin
+ * (the worker is not running, United refuses it, banned an account, wants a
+ * code or a new password); otherwise ready accounts / all.
+ */
+function accountsBadge(status: LiveSearchStatus | undefined): Pick<Section, "badge" | "alert"> {
+  if (status === undefined) return {};
+  if (!status.online) return { badge: "!", alert: true };
+  const { accounts, machineBlock } = status.worker;
+  const needsAdmin = accounts.some(
+    (account) => account.state !== "ready" && account.state !== "signing_in",
+  );
+  if (machineBlock !== null || needsAdmin) {
+    return { badge: "!", alert: true };
+  }
+  const ready = accounts.filter((account) => account.state === "ready").length;
+  return { badge: `${ready}/${accounts.length}` };
+}
 
 interface Section {
   href: Route;
@@ -38,6 +65,8 @@ export function AdminNav() {
   const team = useTeam();
   const canViewAudit = useCan("audit.view");
   const audit = useAuditLog();
+  const canManageAccounts = useCan("accounts.manage");
+  const liveSearch = useLiveSearchStatus(canManageAccounts);
 
   const broken = (airlines.data ?? []).some(
     (airline) => airline.enabled && connectorHealth(airline, now) === "error",
@@ -74,6 +103,13 @@ export function AdminNav() {
     },
     { href: ROUTES.manageExtension, label: labels.extension },
   ];
+  if (canManageAccounts) {
+    sections.splice(3, 0, {
+      href: ROUTES.manageAccounts,
+      label: labels.accounts,
+      ...accountsBadge(liveSearch.data),
+    });
+  }
   if (canViewAudit) {
     sections.push({
       href: ROUTES.manageAudit,

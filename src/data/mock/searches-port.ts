@@ -1,26 +1,29 @@
 /**
- * Searches: the record that a team member opened an airline's results page
- * for a route and a date. The options found there are saved separately.
+ * Searches: the record that a team member opened an airline's results pages
+ * for a trip (one way, round trip or multi-city). The options found there
+ * are saved separately.
  */
 import { AppError } from "@/core/errors";
+import { addDays, toIsoDate } from "@/core/format";
 import { can } from "@/core/permissions";
-import { CABINS, type Id, type SearchQuery } from "@/core/types";
+import type { Id, Search, SearchQuery } from "@/core/types";
+import { searchQuerySchema } from "@/core/validation";
 import type { SearchesPort } from "../ports";
-import { isCalendarDay } from "./dates";
 import { requireAirline } from "./lookups";
 import type { MockStore } from "./store";
 
-/** Rejects a search the search form should never send. */
-function assertValidSearch(input: SearchQuery): void {
-  const airportsAreValid = input.origin.trim() !== "" && input.destination.trim() !== "";
-  // The day must really exist: flight times are worked out from it later.
-  const dateIsValid = isCalendarDay(input.date);
-  const cabinIsValid = CABINS.includes(input.cabin);
-  const passengersAreValid = Number.isInteger(input.passengers) && input.passengers >= 1;
-
-  if (!airportsAreValid || !dateIsValid || !cabinIsValid || !passengersAreValid) {
-    throw new AppError("invalid_input");
-  }
+/**
+ * The trip as the search form checks it, or an "invalid_input" error.
+ *
+ * The form refuses past days on the viewer's calendar. A server cannot know
+ * that calendar, so it accepts one day more: a person west of the server can
+ * still be on yesterday's date.
+ */
+function validTrip(input: SearchQuery, now: Date): SearchQuery {
+  const earliestDay = addDays(toIsoDate(now), -1);
+  const result = searchQuerySchema(earliestDay).safeParse(input);
+  if (!result.success) throw new AppError("invalid_input");
+  return result.data;
 }
 
 export function createSearchesPort(store: MockStore): SearchesPort {
@@ -40,18 +43,16 @@ export function createSearchesPort(store: MockStore): SearchesPort {
         const airline = requireAirline(call.state, input.airlineId);
         // A switched-off airline has no search button; the server refuses it too.
         if (!airline.enabled) throw new AppError("forbidden");
-        assertValidSearch(input);
+        const trip = validTrip(input, call.now);
 
-        const search = {
+        const search: Search = {
           id: call.newId(),
           userId: call.user.id,
           airlineId: airline.id,
           createdAt: call.now.toISOString(),
-          origin: input.origin,
-          destination: input.destination,
-          date: input.date,
-          cabin: input.cabin,
-          passengers: input.passengers,
+          tripType: trip.tripType,
+          legs: trip.legs,
+          passengers: trip.passengers,
         };
         call.state.searches.unshift(search);
         return search;

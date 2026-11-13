@@ -3,7 +3,8 @@
 /**
  * The invite box at the top of the Team page, as in the design: name and
  * email, the role chips and the lime "Send invite" button, all in one row on
- * a wide screen. After an invitation the box is empty again.
+ * a wide screen. After an invitation the box is empty again, and on the
+ * database the new person's starting password is shown once.
  */
 import { useState, type FormEvent } from "react";
 
@@ -17,6 +18,7 @@ import { fieldErrors, inviteSchema, type ValidationMessageKey } from "@/core/val
 import { useInviteUser } from "@/data/hooks";
 import { fill, useT } from "@/i18n";
 import { useReportError } from "@/lib/use-report-error";
+import { StartingPasswordDialog, type RevealedPassword } from "./starting-password-dialog";
 
 /** Nobody is invited as an owner: ownership is given later, by an owner. */
 type InviteRole = "member" | "admin";
@@ -37,6 +39,7 @@ export function InviteCard({ mayInviteAdmins }: { mayInviteAdmins: boolean }) {
   const [errors, setErrors] = useState<InviteErrors>({});
   // Set when the data source answers that this email is already on the team.
   const [emailExists, setEmailExists] = useState(false);
+  const [revealed, setRevealed] = useState<RevealedPassword | null>(null);
 
   const roleOptions = [{ value: "member", label: t.common.roles.member }];
   if (mayInviteAdmins) roleOptions.unshift({ value: "admin", label: t.common.roles.admin });
@@ -64,11 +67,15 @@ export function InviteCard({ mayInviteAdmins }: { mayInviteAdmins: boolean }) {
     setEmailExists(false);
 
     inviteUser.mutate(checked.data, {
-      onSuccess: (invited) => {
+      onSuccess: ({ user: invited, startingPassword }) => {
         toast.show({ title: fill(texts.done, { email: invited.email }), tone: "success" });
         setName("");
         setEmail("");
         setRole("member");
+        // On demo data there is no password to hand over.
+        if (startingPassword !== null) {
+          setRevealed({ name: invited.name, email: invited.email, password: startingPassword });
+        }
       },
       onError: (error) => {
         // "conflict" has a precise meaning here, so it is explained next to
@@ -83,66 +90,70 @@ export function InviteCard({ mayInviteAdmins }: { mayInviteAdmins: boolean }) {
   }
 
   return (
-    // noValidate: the checks and their messages come from inviteSchema, not from the browser.
-    <form
-      noValidate
-      onSubmit={handleSubmit}
-      aria-label={texts.title}
-      className="flex flex-wrap items-end gap-x-3.5 gap-y-2.5 rounded-lg border border-border bg-surface p-4"
-    >
-      <Field label={texts.name} error={errorText("name")} className="min-w-0 flex-[1_1_180px]">
-        {(control) => (
-          <Input
-            {...control}
-            name="name"
-            autoComplete="off"
-            placeholder={texts.namePlaceholder}
-            className="min-h-12"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        )}
-      </Field>
-
-      <Field label={texts.email} error={emailError} className="min-w-0 flex-[2_1_240px]">
-        {(control) => (
-          <Input
-            {...control}
-            type="email"
-            name="email"
-            autoComplete="off"
-            placeholder={texts.emailPlaceholder}
-            className="min-h-12"
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-              // The answer was about the old address, so it no longer applies.
-              setEmailExists(false);
-            }}
-          />
-        )}
-      </Field>
-
-      <ChipGroup
-        label={texts.role}
-        value={role}
-        onValueChange={(value) => setRole(value === "admin" ? "admin" : "member")}
-        options={roleOptions}
-        className="[&>button]:min-h-12 [&>button]:px-4"
-      />
-
-      <Button
-        type="submit"
-        variant="primary"
-        loading={inviteUser.isPending}
-        className="min-h-12 flex-[1_1_140px] text-base"
+    <>
+      {/* noValidate: the checks and their messages come from inviteSchema, not from the browser. */}
+      <form
+        noValidate
+        onSubmit={handleSubmit}
+        aria-label={texts.title}
+        className="flex flex-wrap items-end gap-x-3.5 gap-y-2.5 rounded-lg border border-border bg-surface p-4"
       >
-        {texts.submit}
-      </Button>
+        <Field label={texts.name} error={errorText("name")} className="min-w-0 flex-[1_1_180px]">
+          {(control) => (
+            <Input
+              {...control}
+              name="name"
+              autoComplete="off"
+              placeholder={texts.namePlaceholder}
+              className="min-h-12"
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+            />
+          )}
+        </Field>
 
-      {!mayInviteAdmins ? (
-        <p className="basis-full text-sm text-fg-muted">{texts.adminNeedsOwner}</p>
-      ) : null}
-    </form>
+        <Field label={texts.email} error={emailError} className="min-w-0 flex-[2_1_240px]">
+          {(control) => (
+            <Input
+              {...control}
+              type="email"
+              name="email"
+              autoComplete="off"
+              placeholder={texts.emailPlaceholder}
+              className="min-h-12"
+              value={email}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                // The answer was about the old address, so it no longer applies.
+                setEmailExists(false);
+              }}
+            />
+          )}
+        </Field>
+
+        <ChipGroup
+          label={texts.role}
+          value={role}
+          onValueChange={(value) => setRole(value === "admin" ? "admin" : "member")}
+          options={roleOptions}
+          className="[&>button]:min-h-12 [&>button]:px-4"
+        />
+
+        <Button
+          type="submit"
+          variant="primary"
+          loading={inviteUser.isPending}
+          className="min-h-12 flex-[1_1_140px] text-base"
+        >
+          {texts.submit}
+        </Button>
+
+        {!mayInviteAdmins ? (
+          <p className="basis-full text-sm text-fg-muted">{texts.adminNeedsOwner}</p>
+        ) : null}
+      </form>
+
+      <StartingPasswordDialog revealed={revealed} onClose={() => setRevealed(null)} />
+    </>
   );
 }

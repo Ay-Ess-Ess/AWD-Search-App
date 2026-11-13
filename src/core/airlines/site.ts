@@ -1,4 +1,4 @@
-import type { SearchQuery } from "../types";
+import type { LegQuery } from "../types";
 
 /**
  * What the website needs to know about an airline's own site: how to open its
@@ -14,6 +14,10 @@ export interface AirlineSite {
   code: string;
   /** Raised whenever the link format or the page reading changes. */
   version: string;
-  /** The address the search page opens in a new tab. */
-  buildSearchUrl(query: SearchQuery): string;
+  /**
+   * The address the search page opens in a new tab for ONE flight. A round
+   * trip or a multi-city trip opens one such page per flight (see
+   * `legQueries` in `src/core/trips.ts`).
+   */
+  buildSearchUrl(query: LegQuery): string;
 }

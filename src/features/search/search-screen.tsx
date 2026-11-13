@@ -2,9 +2,14 @@
 
 /**
  * The Search page, as in the design: a large headline, the search panel
- * (trip fields, travellers and one button per airline that opens the
- * airline's own award search in a new tab), and the person's recent
- * searches under it.
+ * (trip type, flights, travellers and one button per airline), the live
+ * results of the last search, and the person's recent searches.
+ *
+ * "Search United" runs the airline's award search live on our search
+ * computer, one search per flight, and the results appear under the form.
+ * An airline without live search (or the quiet "open the airline's own
+ * site" link) opens the airline's site in a new tab instead; for a trip with
+ * several flights the trip steps then appear in the panel to open the others.
  *
  * This file owns the form values and wires the blocks together. Each block
  * lives in its own file in this folder.
@@ -12,15 +17,25 @@
 import { useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toIsoDate } from "@/core/format";
-import type { Search } from "@/core/types";
+import { sameTrip } from "@/core/trips";
+import type { Airline, Search, SearchQuery } from "@/core/types";
 import { useT } from "@/i18n";
 import { useNow } from "@/lib/use-now";
 import { AirlineButtons } from "./airline-buttons";
 import { focusFirstField, focusFirstInvalidField } from "./focus-trip-form";
+import { LiveResults } from "./live/live-results";
+import { useLiveSearch } from "./live/use-live-search";
 import { RecentSearches } from "./recent-searches";
+import type { SearchableAirline } from "./searchable-airlines";
 import { TripForm } from "./trip-form";
 import { checkTrip, EMPTY_TRIP, tripFormReducer, tripFromSearch } from "./trip-form-state";
+import { TripSteps, type TripLaunch } from "./trip-steps";
 import { useAirports } from "./use-airports";
+
+/** The trip steps for a trip whose first flight was just opened, or null for a one-way trip. */
+function launchOf(searchable: SearchableAirline, query: SearchQuery): TripLaunch | null {
+  return query.legs.length > 1 ? { searchable, query, opened: [0] } : null;
+}
 
 export function SearchScreen() {
   const t = useT();
@@ -32,11 +47,19 @@ export function SearchScreen() {
   // Errors stay hidden until the person has tried to open an airline: a form
   // that is red before anything was typed only gets in the way.
   const [errorsVisible, setErrorsVisible] = useState(false);
+  const [launch, setLaunch] = useState<TripLaunch | null>(null);
   const fieldsRef = useRef<HTMLDivElement>(null);
+  const stepsRef = useRef<HTMLElement>(null);
+  const resultsRef = useRef<HTMLElement>(null);
+  const live = useLiveSearch();
 
   // Checked on every render, so the airline links and the errors always
   // match what is in the form right now.
   const trip = checkTrip(values, today);
+  // The steps belong to the trip that was opened. Once the form says
+  // something else they would open the wrong flights, so they are hidden.
+  const shownLaunch =
+    launch !== null && trip.query !== null && sameTrip(launch.query, trip.query) ? launch : null;
 
   function showWhatIsMissing() {
     // flushSync puts the errors on the page before the next line runs:
@@ -49,6 +72,48 @@ export function SearchScreen() {
     dispatch({ type: "filled", values: tripFromSearch(search, airports.data ?? []) });
     // The form is above the list, so focus (and with it the view) moves there.
     focusFirstField(fieldsRef.current);
+  }
+
+  /** "Search again" on a recent search opened its first flight in a new tab. */
+  function handleSearchedAgain(search: Search, searchable: SearchableAirline, query: SearchQuery) {
+    const nextLaunch = launchOf(searchable, query);
+    // A one-way trip is done with that one tab.
+    if (nextLaunch === null) return;
+
+    // The other flights are opened from the trip steps, which belong to the
+    // trip in the form, so the form takes this trip.
+    flushSync(() => {
+      dispatch({ type: "filled", values: tripFromSearch(search, airports.data ?? []) });
+      setLaunch(nextLaunch);
+    });
+    stepsRef.current?.scrollIntoView({ block: "nearest" });
+  }
+
+  function startLiveSearch(airline: Airline, query: SearchQuery) {
+    // The new-tab steps belong to the other way of searching.
+    setLaunch(null);
+    flushSync(() => live.start(airline, query));
+    resultsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  /** "Search again" on a recent search of an airline with live search. */
+  function handleSearchAgainLive(
+    search: Search,
+    searchable: SearchableAirline,
+    query: SearchQuery,
+  ) {
+    flushSync(() =>
+      dispatch({ type: "filled", values: tripFromSearch(search, airports.data ?? []) }),
+    );
+    startLiveSearch(searchable.airline, query);
+  }
+
+  function markLegOpened(legIndex: number) {
+    setLaunch((current) =>
+      current === null || current.opened.includes(legIndex)
+        ? current
+        : { ...current, opened: [...current.opened, legIndex] },
+    );
   }
 
   return (
@@ -69,10 +134,39 @@ export function SearchScreen() {
         errors={errorsVisible ? trip.errors : {}}
         today={today}
         fieldsRef={fieldsRef}
-        actions={<AirlineButtons query={trip.query} onIncomplete={showWhatIsMissing} />}
+        actions={
+          <>
+            <AirlineButtons
+              query={trip.query}
+              onIncomplete={showWhatIsMissing}
+              onOpened={(searchable, query) => setLaunch(launchOf(searchable, query))}
+              onLiveSearch={startLiveSearch}
+              liveBusy={live.busy}
+            />
+            {shownLaunch === null ? null : (
+              <TripSteps launch={shownLaunch} onLegOpened={markLegOpened} sectionRef={stepsRef} />
+            )}
+          </>
+        }
       />
 
-      <RecentSearches now={now} today={today} onUseAgain={fillFormFromSearch} />
+      {live.trip !== null ? (
+        <LiveResults
+          key={live.trip.id}
+          trip={live.trip}
+          now={now}
+          onRetryLeg={live.retryLeg}
+          sectionRef={resultsRef}
+        />
+      ) : null}
+
+      <RecentSearches
+        now={now}
+        today={today}
+        onUseAgain={fillFormFromSearch}
+        onSearchedAgain={handleSearchedAgain}
+        onSearchAgainLive={handleSearchAgainLive}
+      />
     </div>
   );
 }

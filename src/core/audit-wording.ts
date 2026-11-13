@@ -1,10 +1,10 @@
 /**
- * The wording of audit-log entries. A real server writes these texts when it
- * records a change, so the demo data source does the same: they are stored
- * data, not interface text, which is why they do not live in `src/i18n`.
+ * The wording of audit-log entries. The server (src/server) and the demo data
+ * source write these texts when they record a change: they are stored data,
+ * not interface text, which is why they do not live in `src/i18n`.
  */
-import { formatRate } from "@/core/pricing";
-import type { Cabin, PriceRule, RuleMatch, Settings } from "@/core/types";
+import { formatRate } from "./pricing";
+import type { Cabin, PriceRule, RuleMatch, Settings } from "./types";
 
 /** Switches are logged as "on" or "off". */
 export function onOff(value: boolean): string {

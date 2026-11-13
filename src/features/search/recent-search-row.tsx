@@ -2,13 +2,16 @@
 
 /**
  * One card of "Recent searches", as in the design: the route in monospaced
- * capitals ("EWR → LHR"), a line of details under it, and "Search again →"
- * on the right. Pressing the card puts the trip back into the form; the link
- * opens the airline again with the same trip.
+ * capitals ("EWR ⇄ LHR" for a round trip), a line of details under it, and
+ * "Search again →" on the right. Pressing the card puts the trip back into
+ * the form; "Search again" runs the live search again (or, for an airline
+ * without live search, opens the airline's own site with the same trip).
  */
-import { formatDayLabel, formatRoute } from "@/core/format";
+import { hasLiveSearch } from "@/core/award-search";
+import { formatTripRoute } from "@/core/format";
 import type { Search, SearchQuery } from "@/core/types";
 import { RelativeTime } from "@/features/shared/relative-time";
+import { tripCabinsText, tripDatesText } from "@/features/shared/trip-text";
 import { fill, plural, useT } from "@/i18n";
 import { AirlineSearchLink } from "./airline-search-link";
 import type { SearchableAirline } from "./searchable-airlines";
@@ -27,6 +30,9 @@ export interface RecentSearchRowProps {
   searchAgainQuery: SearchQuery | null;
   now: Date;
   onUseAgain: (search: Search) => void;
+  onSearchedAgain: (search: Search, searchable: SearchableAirline, query: SearchQuery) => void;
+  /** Runs the trip again as a live search (airlines with live search only). */
+  onSearchAgainLive: (search: Search, searchable: SearchableAirline, query: SearchQuery) => void;
 }
 
 export function RecentSearchRow({
@@ -36,9 +42,11 @@ export function RecentSearchRow({
   searchAgainQuery,
   now,
   onUseAgain,
+  onSearchedAgain,
+  onSearchAgainLive,
 }: RecentSearchRowProps) {
   const t = useT();
-  const route = formatRoute(search.origin, search.destination);
+  const route = formatTripRoute(search);
 
   return (
     <li className="flex min-h-[62px] items-center justify-between gap-3 rounded-field border border-border bg-surface text-fg transition-colors duration-150 hover:border-fg">
@@ -50,11 +58,11 @@ export function RecentSearchRow({
       >
         <span className="block font-mono text-[15px] font-bold">{route}</span>
         <span className="mt-0.5 flex flex-wrap gap-x-1.5 text-sm text-fg-muted">
-          <span>{t.search.recent.oneWay}</span>
+          <span>{t.common.tripTypes[search.tripType]}</span>
           <Dot />
-          <span>{formatDayLabel(search.date, false)}</span>
+          <span>{tripDatesText(search, t)}</span>
           <Dot />
-          <span>{t.common.cabins[search.cabin]}</span>
+          <span>{tripCabinsText(search, t)}</span>
           <Dot />
           <span>{plural(search.passengers, t.search.recent.passengers)}</span>
           <Dot />
@@ -65,12 +73,25 @@ export function RecentSearchRow({
       </button>
 
       <span className="shrink-0 pr-3.5">
-        {searchable !== null && searchAgainQuery !== null ? (
+        {searchable !== null &&
+        searchAgainQuery !== null &&
+        hasLiveSearch(searchable.airline.code) ? (
+          <button
+            type="button"
+            aria-label={fill(t.search.recent.searchAgainLive, { route, airline: airlineName })}
+            onClick={() => onSearchAgainLive(search, searchable, searchAgainQuery)}
+            className="inline-flex min-h-9 items-center gap-1 text-xs whitespace-nowrap text-fg-muted hover:text-fg"
+          >
+            {t.search.recent.searchAgain}
+            <span aria-hidden="true">→</span>
+          </button>
+        ) : searchable !== null && searchAgainQuery !== null ? (
           <AirlineSearchLink
             searchable={searchable}
             query={searchAgainQuery}
             label={fill(t.search.recent.searchAgainOn, { route, airline: airlineName })}
             variant="text"
+            onOpened={(opened, query) => onSearchedAgain(search, opened, query)}
             className="inline-flex min-h-9 items-center gap-1 text-xs whitespace-nowrap text-fg-muted hover:text-fg"
           >
             {t.search.recent.searchAgain}

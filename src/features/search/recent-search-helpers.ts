@@ -21,15 +21,13 @@ export function ownRecentSearches(
 
 /**
  * The trip of an earlier search, ready to be searched again, or null when it
- * no longer passes the form checks. In practice that means the flight date
- * has passed: the airline would only answer with an error page.
+ * no longer passes the form checks. In practice that means the day of a
+ * flight has passed: the airline would only answer with an error page.
  */
 export function searchAgainQuery(search: Search, today: IsoDate): SearchQuery | null {
   const result = searchQuerySchema(today).safeParse({
-    origin: search.origin,
-    destination: search.destination,
-    date: search.date,
-    cabin: search.cabin,
+    tripType: search.tripType,
+    legs: search.legs,
     passengers: search.passengers,
   });
   return result.success ? result.data : null;

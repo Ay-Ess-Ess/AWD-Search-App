@@ -5,13 +5,17 @@
  */
 import { describe, expect, it } from "vitest";
 import type { AppErrorCode } from "@/core/errors";
+import { addDays, formatTripRoute } from "@/core/format";
 import { priceOption, selectRule } from "@/core/pricing";
 import {
   CABINS,
   type Cabin,
+  type Id,
   type PriceRuleDraft,
   type SavedOption,
   type Search,
+  type SearchQuery,
+  type TripLeg,
 } from "@/core/types";
 import type { DataSource, DemoPort } from "../ports";
 import { simulateCapturedOptions } from "./capture";
@@ -192,6 +196,16 @@ describe("signing in", () => {
     expect(await source.auth.getSession()).toBeNull();
     await expectCode(source.options.list(), "unauthenticated");
   });
+
+  it("checks a new password with the same rule as the server (10 to 72 characters)", async () => {
+    const { source } = await setupSignedIn(MEMBER);
+    await expectCode(source.auth.changePassword("too-short"), "invalid_input");
+    await expectCode(source.auth.changePassword("x".repeat(73)), "invalid_input");
+    await expect(source.auth.changePassword("long-enough-1")).resolves.toBeUndefined();
+
+    await source.auth.signOut();
+    await expectCode(source.auth.changePassword("long-enough-1"), "unauthenticated");
+  });
 });
 
 describe("airlines", () => {
@@ -262,15 +276,24 @@ describe("seed data", () => {
   it("starts with searches newest first, flight dates in the future and a matching audit log", async () => {
     const test = await setupSignedIn(OWNER);
     const searches = await test.source.searches.list();
-    expect(searches.map((search) => `${search.origin}-${search.destination}`)).toEqual([
-      "LAX-SYD",
-      "EWR-LHR",
-      "ORD-DEN",
-      "IAD-FRA",
-      "SFO-NRT",
+    expect(searches.map((search) => formatTripRoute(search))).toEqual([
+      "LAX → SYD",
+      "EWR ⇄ LHR",
+      "ORD → DEN",
+      "IAD → FRA → ATH → IAD",
+      "SFO → NRT",
+    ]);
+    expect(searches.map((search) => search.tripType)).toEqual([
+      "one_way",
+      "round_trip",
+      "one_way",
+      "multi_city",
+      "one_way",
     ]);
     for (const search of searches) {
-      expect(Date.parse(`${search.date}T00:00:00`)).toBeGreaterThan(test.now().getTime());
+      for (const leg of search.legs) {
+        expect(Date.parse(`${leg.date}T00:00:00`)).toBeGreaterThan(test.now().getTime());
+      }
     }
 
     const audit = await test.source.audit.list();
@@ -528,11 +551,13 @@ describe("settings", () => {
 describe("team", () => {
   it("lets an admin invite members only, and an owner invite admins", async () => {
     const adminTest = await setupSignedIn(ADMIN);
-    const invited = await adminTest.source.team.invite({
+    const { user: invited, startingPassword } = await adminTest.source.team.invite({
       email: "New.Person@milepost.test",
       name: "Robin Vale",
       role: "member",
     });
+    // The demo has no passwords to hand over.
+    expect(startingPassword).toBeNull();
     expect(invited).toMatchObject({
       email: "new.person@milepost.test",
       role: "member",
@@ -565,7 +590,7 @@ describe("team", () => {
     );
 
     const ownerTest = await setupSignedIn(OWNER);
-    expect(await ownerTest.source.team.invite(anotherAdmin)).toMatchObject({
+    expect((await ownerTest.source.team.invite(anotherAdmin)).user).toMatchObject({
       role: "admin",
       status: "invited",
     });
@@ -657,7 +682,7 @@ describe("team", () => {
   it("logs a password reset without values", async () => {
     const { source } = await setupSignedIn(ADMIN);
     const sam = await userByEmail(source, MEMBER);
-    await source.team.resetPassword(sam.id);
+    expect(await source.team.resetPassword(sam.id)).toEqual({ startingPassword: null });
     expect((await source.audit.list())[0]).toMatchObject({
       action: "team.password_reset",
       target: MEMBER,
@@ -698,16 +723,15 @@ describe("searches", () => {
     test.advance(1);
     const created = await test.source.searches.create({
       airlineId: united.id,
-      origin: "DEN",
-      destination: "HNL",
-      date: "2027-02-01",
-      cabin: "economy",
+      tripType: "one_way",
+      legs: [{ origin: "DEN", destination: "HNL", date: "2027-02-01", cabin: "economy" }],
       passengers: 2,
     });
     expect(created).toMatchObject({
       userId: sam.id,
       airlineId: united.id,
-      origin: "DEN",
+      tripType: "one_way",
+      legs: [{ origin: "DEN", destination: "HNL" }],
       passengers: 2,
     });
     expect(created.createdAt).toBe(test.now().toISOString());
@@ -735,6 +759,130 @@ describe("searches", () => {
     const own = await member.source.searches.list();
     expect(own).toHaveLength(SEED_SEARCHES_BY_MEMBER);
     expect(own.every((search) => search.userId === sam.id)).toBe(true);
+  });
+
+  it("records a round trip and a multi-city trip with all their flights", async () => {
+    const test = await setupSignedIn(MEMBER);
+    const united = await unitedOf(test.source);
+
+    const roundTrip: SearchQuery = {
+      tripType: "round_trip",
+      legs: [
+        { origin: "DEN", destination: "HNL", date: "2027-02-01", cabin: "economy" },
+        { origin: "HNL", destination: "DEN", date: "2027-02-08", cabin: "business" },
+      ],
+      passengers: 2,
+    };
+    // Five flights, the most a multi-city trip can have: two on the same day,
+    // and one that leaves from another airport than the one before landed at.
+    const multiCity: SearchQuery = {
+      tripType: "multi_city",
+      legs: [
+        { origin: "SFO", destination: "NRT", date: "2027-03-01", cabin: "business" },
+        { origin: "NRT", destination: "SIN", date: "2027-03-05", cabin: "economy" },
+        { origin: "SIN", destination: "BKK", date: "2027-03-05", cabin: "economy" },
+        { origin: "HKG", destination: "ICN", date: "2027-03-10", cabin: "premium_economy" },
+        { origin: "ICN", destination: "SFO", date: "2027-03-15", cabin: "first" },
+      ],
+      passengers: 1,
+    };
+
+    test.advance(1);
+    const createdRoundTrip = await test.source.searches.create({
+      ...roundTrip,
+      airlineId: united.id,
+    });
+    test.advance(1);
+    const createdMultiCity = await test.source.searches.create({
+      ...multiCity,
+      airlineId: united.id,
+    });
+
+    expect(createdRoundTrip).toMatchObject({ ...roundTrip, airlineId: united.id });
+    expect(createdRoundTrip.legs).toEqual(roundTrip.legs);
+    expect(createdMultiCity).toMatchObject({ ...multiCity, airlineId: united.id });
+    expect(createdMultiCity.legs).toEqual(multiCity.legs);
+
+    const searches = await test.source.searches.list();
+    expect(searches.slice(0, 2)).toEqual([createdMultiCity, createdRoundTrip]);
+    expect(searches.slice(0, 2).map((search) => formatTripRoute(search))).toEqual([
+      "SFO → NRT → SIN → BKK / HKG → ICN → SFO",
+      "DEN ⇄ HNL",
+    ]);
+  });
+
+  it("refuses trips whose flights do not fit the trip type", async () => {
+    const test = await setupSignedIn(MEMBER);
+    const united = await unitedOf(test.source);
+    const flight = (origin: string, destination: string, date: string): TripLeg => ({
+      origin,
+      destination,
+      date,
+      cabin: "economy",
+    });
+    const tryTrip = (tripType: SearchQuery["tripType"], legs: TripLeg[]) =>
+      test.source.searches.create({ airlineId: united.id, tripType, legs, passengers: 1 });
+
+    // A round trip whose return flight does not fly back between the same two airports.
+    await expectCode(
+      tryTrip("round_trip", [
+        flight("DEN", "HNL", "2027-02-01"),
+        flight("HNL", "SFO", "2027-02-08"),
+      ]),
+      "invalid_input",
+    );
+    await expectCode(
+      tryTrip("round_trip", [
+        flight("DEN", "HNL", "2027-02-01"),
+        flight("DEN", "HNL", "2027-02-08"),
+      ]),
+      "invalid_input",
+    );
+
+    // Flights out of date order, in a round trip and in a multi-city trip.
+    await expectCode(
+      tryTrip("round_trip", [
+        flight("DEN", "HNL", "2027-02-08"),
+        flight("HNL", "DEN", "2027-02-01"),
+      ]),
+      "invalid_input",
+    );
+    await expectCode(
+      tryTrip("multi_city", [
+        flight("SFO", "NRT", "2027-03-01"),
+        flight("NRT", "SIN", "2027-03-10"),
+        flight("SIN", "SFO", "2027-03-05"),
+      ]),
+      "invalid_input",
+    );
+
+    // A multi-city trip has two to five flights.
+    await expectCode(tryTrip("multi_city", [flight("SFO", "NRT", "2027-03-01")]), "invalid_input");
+    const sixFlights = [
+      flight("SFO", "NRT", "2027-03-01"),
+      flight("NRT", "SIN", "2027-03-02"),
+      flight("SIN", "BKK", "2027-03-03"),
+      flight("BKK", "HKG", "2027-03-04"),
+      flight("HKG", "ICN", "2027-03-05"),
+      flight("ICN", "SFO", "2027-03-06"),
+    ];
+    await expectCode(tryTrip("multi_city", sixFlights), "invalid_input");
+
+    // A one-way trip has exactly one flight, a round trip exactly two.
+    await expectCode(
+      tryTrip("one_way", [flight("DEN", "HNL", "2027-02-01"), flight("HNL", "DEN", "2027-02-08")]),
+      "invalid_input",
+    );
+    await expectCode(tryTrip("round_trip", [flight("DEN", "HNL", "2027-02-01")]), "invalid_input");
+    await expectCode(tryTrip("one_way", []), "invalid_input");
+
+    // Nothing refused was recorded.
+    expect(await test.source.searches.list()).toHaveLength(SEED_SEARCHES_BY_MEMBER);
+
+    // Only the sixth flight was too many: the first five make a trip that is accepted.
+    test.advance(1);
+    await tryTrip("multi_city", sixFlights.slice(0, 5));
+    expect(await test.source.searches.list()).toHaveLength(SEED_SEARCHES_BY_MEMBER + 1);
   });
 });
 
@@ -799,7 +947,10 @@ describe("simulated capture", () => {
     const mira = await userByEmail(first.source, OTHER_MEMBER);
     const { result, search, options } = await captureForNewestSearch(first);
 
-    expect(search).toMatchObject({ origin: "LAX", destination: "SYD" });
+    expect(search).toMatchObject({
+      tripType: "one_way",
+      legs: [{ origin: "LAX", destination: "SYD" }],
+    });
     expect(result.saved).toBeGreaterThanOrEqual(4);
     expect(result.saved).toBeLessThanOrEqual(6);
     expect(options).toHaveLength(result.saved);
@@ -822,7 +973,7 @@ describe("simulated capture", () => {
         seenAt: first.now().toISOString(),
         airlineId: search.airlineId,
       });
-      expect(option.departsAt.startsWith(search.date)).toBe(true);
+      expect(option.departsAt.startsWith(search.legs[0].date)).toBe(true);
       expect(option.arrivesAt > option.departsAt).toBe(true);
     }
     // The searched cabin comes first, and at least one option connects through a hub.
@@ -846,6 +997,51 @@ describe("simulated capture", () => {
     expect(withoutIds(again.options)).toEqual(withoutIds(options));
 
     await expectCode(first.demo.simulateCapture("no-such-search"), "not_found");
+  });
+
+  it("saves options for every flight of a round trip", async () => {
+    const test = await setupSignedIn(MEMBER);
+    test.advance(2);
+    const roundTrip = (await test.source.searches.list()).find(
+      (search) => search.tripType === "round_trip",
+    );
+    if (roundTrip === undefined) throw new Error("The seed round trip is missing.");
+    const [outbound, back] = roundTrip.legs;
+    expect(formatTripRoute(roundTrip)).toBe("EWR ⇄ LHR");
+    expect(back).toMatchObject({ origin: "LHR", destination: "EWR" });
+
+    const { saved } = await test.demo.simulateCapture(roundTrip.id);
+    const allOptions = await test.source.options.list();
+    const options = allOptions.filter((option) => option.searchId === roundTrip.id);
+    expect(options).toHaveLength(saved);
+    // The five seed options of the outbound flight were replaced, not kept beside the new ones.
+    expect(allOptions).toHaveLength(SEED_OPTION_COUNT - 5 + saved);
+
+    const onFlight = (leg: TripLeg) =>
+      options.filter(
+        (option) => option.origin === leg.origin && option.destination === leg.destination,
+      );
+    const outboundOptions = onFlight(outbound);
+    const backOptions = onFlight(back);
+    // Every option belongs to one of the two flights.
+    expect(outboundOptions.length + backOptions.length).toBe(options.length);
+
+    for (const [leg, legOptions] of [
+      [outbound, outboundOptions],
+      [back, backOptions],
+    ] as const) {
+      expect(legOptions.length).toBeGreaterThanOrEqual(4);
+      expect(legOptions.length).toBeLessThanOrEqual(6);
+      // The searched cabin of that flight comes first.
+      expect(legOptions[0].cabin).toBe(leg.cabin);
+      for (const option of legOptions) {
+        expect(option.departsAt.startsWith(`${leg.date}T`)).toBe(true);
+      }
+    }
+
+    // The outbound flight finds the same options a one-way search with the same id would.
+    const asOneWay: Search = { ...roundTrip, tripType: "one_way", legs: [outbound] };
+    expect(outboundOptions).toMatchObject(simulateCapturedOptions(asOneWay, "united"));
   });
 
   it("saves nothing while saving is switched off", async () => {
@@ -936,7 +1132,12 @@ describe("persistence", () => {
 
     // The old search went with its options; the search without options is recent enough to stay.
     const searches = await second.source.searches.list();
-    expect(searches.map((search) => search.destination)).toEqual(["SYD", "LHR", "DEN", "FRA"]);
+    expect(searches.map((search) => formatTripRoute(search))).toEqual([
+      "LAX → SYD",
+      "EWR ⇄ LHR",
+      "ORD → DEN",
+      "IAD → FRA → ATH → IAD",
+    ]);
   });
 });
 
@@ -1084,9 +1285,14 @@ describe("seed data in detail", () => {
         option.miles,
         option.taxes,
       ].join(" | ");
-    const flightsOf = (destination: string) => {
-      const search = searches.find((candidate) => candidate.destination === destination);
+    // Each seed search's first flight goes to another airport, so that airport names the search.
+    const searchTo = (destination: string) => {
+      const search = searches.find((candidate) => candidate.legs[0].destination === destination);
       if (search === undefined) throw new Error(`No search to ${destination} in the seed.`);
+      return search;
+    };
+    const flightsOf = (destination: string) => {
+      const search = searchTo(destination);
       return options.filter((option) => option.searchId === search.id).map(describeOption);
     };
 
@@ -1113,31 +1319,37 @@ describe("seed data in detail", () => {
     ]);
     expect(flightsOf("SYD")).toEqual([]);
 
-    // Every option belongs to a search and repeats that search's facts.
+    // Every option belongs to a search and repeats the facts of that search's
+    // first flight: the seed has options for the first flight of each trip only.
     for (const option of options) {
       const search = searches.find((candidate) => candidate.id === option.searchId);
       if (search === undefined)
         throw new Error("An option points to a search that does not exist.");
+      const [firstFlight] = search.legs;
       expect(option).toMatchObject({
         airlineId: united.id,
-        origin: search.origin,
-        destination: search.destination,
+        origin: firstFlight.origin,
+        destination: firstFlight.destination,
         seenBy: search.userId,
         seenAt: search.createdAt,
         taxesCurrency: "USD",
       });
-      expect(option.departsAt.startsWith(`${search.date}T`)).toBe(true);
+      expect(option.departsAt.startsWith(`${firstFlight.date}T`)).toBe(true);
       expect(option.stopAirports).toHaveLength(option.stops);
       expect(option.flightNumbers).toHaveLength(option.stops + 1);
     }
 
-    const toLondon = searches.find((search) => search.destination === "LHR");
-    const toDenver = searches.find((search) => search.destination === "DEN");
-    const toTokyo = searches.find((search) => search.destination === "NRT");
-    if (toLondon === undefined || toDenver === undefined || toTokyo === undefined) {
-      throw new Error("A seed search is missing.");
-    }
-    expect(toTokyo.passengers).toBe(2);
+    const toLondon = searchTo("LHR").legs[0];
+    const toDenver = searchTo("DEN").legs[0];
+    const toTokyo = searchTo("NRT").legs[0];
+    expect(searchTo("NRT").passengers).toBe(2);
+    // Sam's London trip is a round trip that flies back a week later.
+    expect(searchTo("LHR").legs[1]).toEqual({
+      origin: "LHR",
+      destination: "EWR",
+      date: addDays(toLondon.date, 7),
+      cabin: "business",
+    });
 
     const byFlight = (flight: string, cabin: Cabin) =>
       options.find((option) => option.flightNumbers[0] === flight && option.cabin === cabin);
@@ -1333,29 +1545,38 @@ describe("searches: edge cases", () => {
     const test = await setupSignedIn(MEMBER);
     const united = await unitedOf(test.source);
     const american = await airlineByCode(test.source, "american");
-    const query = {
-      airlineId: united.id,
+    const flight: TripLeg = {
       origin: "DEN",
       destination: "HNL",
       date: "2027-02-01",
       cabin: "economy",
+    };
+    const query: SearchQuery & { airlineId: Id } = {
+      airlineId: united.id,
+      tripType: "one_way",
+      legs: [flight],
       passengers: 1,
-    } as const;
+    };
+    /** The one-way query with some details of its flight changed. */
+    const withFlight = (changes: Partial<TripLeg>) => ({
+      ...query,
+      legs: [{ ...flight, ...changes }],
+    });
 
     await expectCode(
       test.source.searches.create({ ...query, airlineId: american.id }),
       "forbidden",
     );
     for (const date of ["2027-02-30", "2027-13-01", "2027-00-10", "01/02/2027", "2027-2-1", ""]) {
-      await expectCode(test.source.searches.create({ ...query, date }), "invalid_input");
+      await expectCode(test.source.searches.create(withFlight({ date })), "invalid_input");
     }
-    await expectCode(test.source.searches.create({ ...query, origin: " " }), "invalid_input");
+    await expectCode(test.source.searches.create(withFlight({ origin: " " })), "invalid_input");
     await expectCode(test.source.searches.create({ ...query, passengers: 1.5 }), "invalid_input");
     expect(await test.source.searches.list()).toHaveLength(SEED_SEARCHES_BY_MEMBER);
 
     // 29 February exists in a leap year, and the capture can work with it.
     test.advance(1);
-    const leapDay = await test.source.searches.create({ ...query, date: "2028-02-29" });
+    const leapDay = await test.source.searches.create(withFlight({ date: "2028-02-29" }));
     const { saved } = await test.demo.simulateCapture(leapDay.id);
     expect(saved).toBeGreaterThanOrEqual(4);
   });
@@ -1418,10 +1639,8 @@ describe("dashboard: edge cases", () => {
     const united = await unitedOf(test.source);
     await test.source.searches.create({
       airlineId: united.id,
-      origin: "DEN",
-      destination: "HNL",
-      date: "2027-02-01",
-      cabin: "economy",
+      tripType: "one_way",
+      legs: [{ origin: "DEN", destination: "HNL", date: "2027-02-01", cabin: "economy" }],
       passengers: 1,
     });
     expect((await test.source.dashboard.getStats()).searchesToday).toBe(1);
@@ -1442,11 +1661,16 @@ describe("simulated capture: many searches", () => {
       userId: "user-1",
       airlineId: "airline-1",
       createdAt: START.toISOString(),
+      tripType: "one_way",
       // EWR is one of United's hubs: it must never show up as a stop on the way.
-      origin: "EWR",
-      destination: "SFO",
-      date: "2027-03-01",
-      cabin: CABINS[number % CABINS.length],
+      legs: [
+        {
+          origin: "EWR",
+          destination: "SFO",
+          date: "2027-03-01",
+          cabin: CABINS[number % CABINS.length],
+        },
+      ],
       passengers: 1,
     };
   }
@@ -1460,7 +1684,7 @@ describe("simulated capture: many searches", () => {
 
       expect(options.length).toBeGreaterThanOrEqual(4);
       expect(options.length).toBeLessThanOrEqual(6);
-      expect(options[0].cabin).toBe(search.cabin);
+      expect(options[0].cabin).toBe(search.legs[0].cabin);
       expect(options.some((option) => option.stops === 1)).toBe(true);
       expect(simulateCapturedOptions(search, "united")).toEqual(options);
 
@@ -1553,10 +1777,11 @@ describe("persistence: edge cases", () => {
     // IAD-FRA rows (26 hours old) are past one day, and so are their searches.
     const second = setup(storage, "b");
     expect(await second.source.options.list()).toHaveLength(SEED_OPTION_COUNT - 5);
-    expect((await second.source.searches.list()).map((search) => search.destination)).toEqual([
-      "SYD",
-      "LHR",
-      "DEN",
+    const kept = await second.source.searches.list();
+    expect(kept.map((search) => formatTripRoute(search))).toEqual([
+      "LAX → SYD",
+      "EWR ⇄ LHR",
+      "ORD → DEN",
     ]);
 
     // Two days later everything is too old, the search without options included.
@@ -1567,5 +1792,65 @@ describe("persistence: edge cases", () => {
     // Rules, people and the audit log are not part of the cleanup.
     expect(await third.source.team.list()).toHaveLength(5);
     expect((await third.source.audit.list()).length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe("live search (demo)", () => {
+  const leg = {
+    origin: "SFO",
+    destination: "EWR",
+    date: "2026-12-10",
+    cabin: "business",
+    passengers: 2,
+  } as const;
+
+  it("searches a flight with the account that searched longest ago", async () => {
+    const { source } = await setupSignedIn(MEMBER);
+    const united = await unitedOf(source);
+
+    const first = await source.liveSearch.searchLeg(united.id, leg);
+    const second = await source.liveSearch.searchLeg(united.id, leg);
+    if (!first.ok || !second.ok) throw new Error("The demo search must find flights.");
+    expect(first.options.length).toBeGreaterThan(0);
+    expect(first.options.every((option) => option.origin === "SFO")).toBe(true);
+    // Two accounts take turns, and the same flight always finds the same options.
+    expect(second.accountId).not.toBe(first.accountId);
+    expect(second.options).toEqual(first.options);
+  });
+
+  it("lets only people who manage accounts see and change them", async () => {
+    const member = await setupSignedIn(MEMBER);
+    await expectCode(member.source.liveSearch.getStatus(), "forbidden");
+    await expectCode(
+      member.source.liveSearch.addAccount({ label: "X", memberId: "AB1234", password: "p" }),
+      "forbidden",
+    );
+
+    const { source } = await setupSignedIn(ADMIN);
+    await source.liveSearch.addAccount({
+      label: "Test account 3",
+      memberId: "XY987654",
+      password: "secret",
+    });
+    const status = await source.liveSearch.getStatus();
+    if (!status.online) throw new Error("The demo worker is always online.");
+    const added = status.worker.accounts.find((account) => account.label === "Test account 3");
+    expect(added?.memberHint).toBe("••••7654");
+    expect(added?.state).toBe("ready");
+    // The password is never part of what the website sees.
+    expect(JSON.stringify(status)).not.toContain("secret");
+
+    await source.liveSearch.removeAccount(added?.id ?? "");
+    const after = await source.liveSearch.getStatus();
+    expect(after.online && after.worker.accounts.map((account) => account.label)).not.toContain(
+      "Test account 3",
+    );
+  });
+
+  it("refuses a search on an airline that is switched off", async () => {
+    const { source } = await setupSignedIn(ADMIN);
+    const united = await unitedOf(source);
+    await source.airlines.setEnabled(united.id, false);
+    await expectCode(source.liveSearch.searchLeg(united.id, leg), "not_found");
   });
 });

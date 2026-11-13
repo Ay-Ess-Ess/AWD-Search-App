@@ -4,25 +4,14 @@
  * the extension fields).
  */
 import { AppError } from "@/core/errors";
-import type { Permission } from "@/core/permissions";
+import { SETTING_PERMISSIONS } from "@/core/setting-permissions";
 import type { Settings } from "@/core/types";
 import { settingsPatchSchema } from "@/core/validation";
 import type { SettingsPort } from "../ports";
 import { requirePermission } from "./access";
 import { recordAudit } from "./audit-log";
-import { SETTING_NAMES, settingValue } from "./audit-wording";
+import { SETTING_NAMES, settingValue } from "@/core/audit-wording";
 import type { Call, MockStore } from "./store";
-
-/** Which permission each setting needs. The order is also the order of the audit entries. */
-const SETTING_PERMISSIONS: ReadonlyArray<{ field: keyof Settings; permission: Permission }> = [
-  { field: "saveOptions", permission: "results.manage" },
-  { field: "retentionDays", permission: "results.manage" },
-  { field: "bannerText", permission: "content.manage" },
-  { field: "disclaimerText", permission: "content.manage" },
-  { field: "minExtensionVersion", permission: "content.manage" },
-  { field: "extensionDownloadUrl", permission: "content.manage" },
-  { field: "overlayMessage", permission: "content.manage" },
-];
 
 /** Stores one setting and logs the change. Does nothing when the value stays the same. */
 function changeSetting<Field extends keyof Settings>(

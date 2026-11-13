@@ -1,6 +1,7 @@
 /** Tests for the form checks. Every expected value is a key of the validation texts. */
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
+import type { SearchQuery, TripLeg } from "./types";
 import {
   VALIDATION_MESSAGE_KEYS,
   fieldErrors,
@@ -22,13 +23,65 @@ function errorsOf(schema: z.ZodType, value: unknown): Record<string, ValidationM
   return result.success ? {} : fieldErrors(result.error);
 }
 
-const validQuery = {
+const validLeg = {
   origin: "EWR",
   destination: "LHR",
   date: "2026-12-01",
   cabin: "business",
+} satisfies TripLeg;
+
+const validQuery = {
+  tripType: "one_way",
+  legs: [validLeg],
   passengers: 1,
-};
+} satisfies SearchQuery;
+
+/** The one-way search above, with some fields of its only flight changed. */
+function oneWayWith(changes: Record<string, unknown>) {
+  return { ...validQuery, legs: [{ ...validLeg, ...changes }] };
+}
+
+const validReturnLeg = {
+  origin: "LHR",
+  destination: "EWR",
+  date: "2026-12-08",
+  cabin: "business",
+} satisfies TripLeg;
+
+const validRoundTrip = {
+  tripType: "round_trip",
+  legs: [validLeg, validReturnLeg],
+  passengers: 2,
+} satisfies SearchQuery;
+
+/** The round trip above, with some fields of its return flight changed. */
+function roundTripWithReturn(changes: Record<string, unknown>) {
+  return { ...validRoundTrip, legs: [validLeg, { ...validReturnLeg, ...changes }] };
+}
+
+const validMultiCity = {
+  tripType: "multi_city",
+  legs: [
+    { origin: "SFO", destination: "NRT", date: "2026-12-01", cabin: "business" },
+    { origin: "NRT", destination: "SIN", date: "2026-12-05", cabin: "economy" },
+    { origin: "SIN", destination: "SFO", date: "2026-12-10", cabin: "first" },
+  ],
+  passengers: 1,
+} satisfies SearchQuery;
+
+/**
+ * `count` valid flights, one a day from December 1st, each leaving from the
+ * airport the one before landed at.
+ */
+function chainOfLegs(count: number): TripLeg[] {
+  const airports = ["SFO", "NRT", "SIN", "SYD", "AKL", "HNL", "LAX"];
+  return Array.from({ length: count }, (_, index) => ({
+    origin: airports[index],
+    destination: airports[index + 1],
+    date: `2026-12-0${index + 1}`,
+    cabin: "business",
+  }));
+}
 
 const validDraft = {
   airlineId: "airline-united",
@@ -52,54 +105,58 @@ const validSettings = {
 describe("ValidationMessageKey", () => {
   it("lists every key once", () => {
     expect(new Set(VALIDATION_MESSAGE_KEYS).size).toBe(VALIDATION_MESSAGE_KEYS.length);
-    expect(VALIDATION_MESSAGE_KEYS).toHaveLength(17);
+    expect(VALIDATION_MESSAGE_KEYS).toHaveLength(21);
   });
 });
 
-describe("searchQuerySchema", () => {
+describe("searchQuerySchema: one flight", () => {
   const schema = searchQuerySchema(TODAY);
 
-  it("accepts a valid search and returns it unchanged", () => {
+  it("accepts a valid search of each trip type and returns it unchanged", () => {
     expect(schema.parse(validQuery)).toEqual(validQuery);
+    expect(schema.parse(validRoundTrip)).toEqual(validRoundTrip);
+    expect(schema.parse(validMultiCity)).toEqual(validMultiCity);
   });
 
   it("accepts today and up to nine passengers", () => {
-    expect(errorsOf(schema, { ...validQuery, date: TODAY, passengers: 9 })).toEqual({});
+    expect(errorsOf(schema, { ...oneWayWith({ date: TODAY }), passengers: 9 })).toEqual({});
   });
 
   it("reports airport for codes that are not three upper-case letters", () => {
     for (const origin of ["", "EW", "EWRX", "ewr", "E1R", 5, undefined]) {
-      expect(errorsOf(schema, { ...validQuery, origin })).toEqual({ origin: "airport" });
+      expect(errorsOf(schema, oneWayWith({ origin }))).toEqual({ "legs.0.origin": "airport" });
     }
-    expect(errorsOf(schema, { ...validQuery, destination: "london" })).toEqual({
-      destination: "airport",
+    expect(errorsOf(schema, oneWayWith({ destination: "london" }))).toEqual({
+      "legs.0.destination": "airport",
     });
   });
 
   it("reports sameAirport on the destination", () => {
-    expect(errorsOf(schema, { ...validQuery, destination: "EWR" })).toEqual({
-      destination: "sameAirport",
+    expect(errorsOf(schema, oneWayWith({ destination: "EWR" }))).toEqual({
+      "legs.0.destination": "sameAirport",
     });
   });
 
   it("reports sameAirport together with the mistakes in other fields", () => {
     // Otherwise the message would only show up after the date was corrected.
-    expect(errorsOf(schema, { ...validQuery, destination: "EWR", date: "2026-02-30" })).toEqual({
-      destination: "sameAirport",
-      date: "date",
+    expect(errorsOf(schema, oneWayWith({ destination: "EWR", date: "2026-02-30" }))).toEqual({
+      "legs.0.destination": "sameAirport",
+      "legs.0.date": "date",
     });
-    expect(errorsOf(schema, { origin: "EWR", destination: "EWR" })).toEqual({
-      destination: "sameAirport",
-      date: "date",
-      cabin: "required",
+    expect(
+      errorsOf(schema, { tripType: "one_way", legs: [{ origin: "EWR", destination: "EWR" }] }),
+    ).toEqual({
+      "legs.0.destination": "sameAirport",
+      "legs.0.date": "date",
+      "legs.0.cabin": "required",
       passengers: "passengers",
     });
   });
 
   it("reports airport rather than sameAirport when both fields are empty", () => {
-    expect(errorsOf(schema, { ...validQuery, origin: "", destination: "" })).toEqual({
-      origin: "airport",
-      destination: "airport",
+    expect(errorsOf(schema, oneWayWith({ origin: "", destination: "" }))).toEqual({
+      "legs.0.origin": "airport",
+      "legs.0.destination": "airport",
     });
   });
 
@@ -112,12 +169,12 @@ describe("searchQuerySchema", () => {
       "2026-12-01T18:05",
       20261201,
     ]) {
-      expect(errorsOf(schema, { ...validQuery, date })).toEqual({ date: "date" });
+      expect(errorsOf(schema, oneWayWith({ date }))).toEqual({ "legs.0.date": "date" });
     }
   });
 
   it("gives a date that does not exist one message, not a second one about the past", () => {
-    const result = schema.safeParse({ ...validQuery, date: "2020-02-30" });
+    const result = schema.safeParse(oneWayWith({ date: "2020-02-30" }));
     expect(result.success).toBe(false);
     if (result.success) return;
 
@@ -125,8 +182,12 @@ describe("searchQuerySchema", () => {
   });
 
   it("reports datePast for a day before today", () => {
-    expect(errorsOf(schema, { ...validQuery, date: "2026-11-12" })).toEqual({ date: "datePast" });
-    expect(errorsOf(schema, { ...validQuery, date: "2025-12-31" })).toEqual({ date: "datePast" });
+    expect(errorsOf(schema, oneWayWith({ date: "2026-11-12" }))).toEqual({
+      "legs.0.date": "datePast",
+    });
+    expect(errorsOf(schema, oneWayWith({ date: "2025-12-31" }))).toEqual({
+      "legs.0.date": "datePast",
+    });
   });
 
   it("reports passengers outside 1 to 9 or not whole", () => {
@@ -136,15 +197,169 @@ describe("searchQuerySchema", () => {
   });
 
   it("reports required for an unknown cabin", () => {
-    expect(errorsOf(schema, { ...validQuery, cabin: "cockpit" })).toEqual({ cabin: "required" });
+    expect(errorsOf(schema, oneWayWith({ cabin: "cockpit" }))).toEqual({
+      "legs.0.cabin": "required",
+    });
+  });
+
+  it("reports every field of an empty flight at once", () => {
+    expect(errorsOf(schema, { tripType: "one_way", legs: [{}] })).toEqual({
+      "legs.0.origin": "airport",
+      "legs.0.destination": "airport",
+      "legs.0.date": "date",
+      "legs.0.cabin": "required",
+      passengers: "passengers",
+    });
   });
 
   it("reports every field of an empty form at once", () => {
     expect(errorsOf(schema, {})).toEqual({
-      origin: "airport",
-      destination: "airport",
-      date: "date",
-      cabin: "required",
+      tripType: "required",
+      legs: "required",
+      passengers: "passengers",
+    });
+  });
+
+  it("reports required for an unknown trip type or flights that are not a list of objects", () => {
+    expect(errorsOf(schema, { ...validQuery, tripType: "open_jaw" })).toEqual({
+      tripType: "required",
+    });
+    expect(errorsOf(schema, { ...validQuery, legs: "EWR-LHR" })).toEqual({ legs: "required" });
+    expect(errorsOf(schema, { ...validQuery, legs: ["EWR-LHR"] })).toEqual({
+      "legs.0": "required",
+    });
+  });
+
+  it("reports required for a value that is not an object", () => {
+    for (const value of [null, undefined, "EWR-LHR", 5]) {
+      expect(errorsOf(schema, value)).toEqual({ "": "required" });
+    }
+  });
+});
+
+describe("searchQuerySchema: whole trip", () => {
+  const schema = searchQuerySchema(TODAY);
+
+  it("takes exactly one flight for a one-way trip", () => {
+    expect(errorsOf(schema, validQuery)).toEqual({});
+    expect(errorsOf(schema, { ...validQuery, legs: [] })).toEqual({ legs: "legs" });
+    expect(errorsOf(schema, { ...validQuery, legs: validRoundTrip.legs })).toEqual({
+      legs: "legs",
+    });
+  });
+
+  it("takes exactly two flights for a round trip", () => {
+    expect(errorsOf(schema, validRoundTrip)).toEqual({});
+    expect(errorsOf(schema, { ...validRoundTrip, legs: [] })).toEqual({ legs: "legs" });
+    expect(errorsOf(schema, { ...validRoundTrip, legs: [validLeg] })).toEqual({ legs: "legs" });
+    const thirdFlight = { ...validLeg, date: "2026-12-09" };
+    expect(
+      errorsOf(schema, { ...validRoundTrip, legs: [validLeg, validReturnLeg, thirdFlight] }),
+    ).toEqual({ legs: "legs" });
+  });
+
+  it("takes two to five flights for a multi-city trip and refuses a sixth", () => {
+    for (const count of [2, 3, 4, 5]) {
+      expect(errorsOf(schema, { ...validMultiCity, legs: chainOfLegs(count) })).toEqual({});
+    }
+    for (const count of [0, 1, 6]) {
+      expect(errorsOf(schema, { ...validMultiCity, legs: chainOfLegs(count) })).toEqual({
+        legs: "legs",
+      });
+    }
+  });
+
+  it("reports a wrong number of flights together with the mistakes inside them", () => {
+    const legs = chainOfLegs(6).map((leg, index) =>
+      index === 5 ? { ...leg, origin: "hnl" } : leg,
+    );
+    expect(errorsOf(schema, { ...validMultiCity, legs })).toEqual({
+      legs: "legs",
+      "legs.5.origin": "airport",
+    });
+  });
+
+  it("reports returnRoute on the return flight when a round trip does not fly back", () => {
+    // Back to another airport, from another airport, and the same way again.
+    for (const changes of [
+      { destination: "JFK" },
+      { origin: "CDG" },
+      { origin: "EWR", destination: "LHR" },
+    ]) {
+      expect(errorsOf(schema, roundTripWithReturn(changes))).toEqual({
+        "legs.1.origin": "returnRoute",
+      });
+    }
+  });
+
+  it("does not ask the flights of a multi-city trip to fly back", () => {
+    const legs = [validLeg, { ...validReturnLeg, origin: "CDG", destination: "JFK" }];
+    expect(errorsOf(schema, { ...validMultiCity, legs })).toEqual({});
+  });
+
+  it("reports returnRoute together with the mistakes inside the flights", () => {
+    const query = {
+      ...validRoundTrip,
+      legs: [
+        { ...validLeg, date: "2026-02-30" },
+        { ...validReturnLeg, destination: "JFK" },
+      ],
+    };
+    expect(errorsOf(schema, query)).toEqual({
+      "legs.0.date": "date",
+      "legs.1.origin": "returnRoute",
+    });
+  });
+
+  it("accepts flights on the same day", () => {
+    expect(errorsOf(schema, roundTripWithReturn({ date: validLeg.date }))).toEqual({});
+    const sameDay = validMultiCity.legs.map((leg) => ({ ...leg, date: "2026-12-01" }));
+    expect(errorsOf(schema, { ...validMultiCity, legs: sameDay })).toEqual({});
+  });
+
+  it("reports dateOrder on the later flight when it is dated before the one before it", () => {
+    expect(errorsOf(schema, roundTripWithReturn({ date: "2026-11-30" }))).toEqual({
+      "legs.1.date": "dateOrder",
+    });
+
+    const [first, second, third] = validMultiCity.legs;
+    const legs = [first, { ...second, date: "2026-12-10" }, { ...third, date: "2026-12-05" }];
+    expect(errorsOf(schema, { ...validMultiCity, legs })).toEqual({ "legs.2.date": "dateOrder" });
+  });
+
+  it("does not report dateOrder when one of the two dates is not a real day", () => {
+    // As plain text both pairs are out of order, so a check without the guard would fire.
+    const outboundNotReal = {
+      ...validRoundTrip,
+      legs: [{ ...validLeg, date: "2026-12-32" }, validReturnLeg],
+    };
+    expect(errorsOf(schema, outboundNotReal)).toEqual({ "legs.0.date": "date" });
+    expect(errorsOf(schema, roundTripWithReturn({ date: "2026-12-00" }))).toEqual({
+      "legs.1.date": "date",
+    });
+  });
+
+  it("reports datePast rather than dateOrder for a later flight in the past", () => {
+    expect(errorsOf(schema, roundTripWithReturn({ date: "2026-11-01" }))).toEqual({
+      "legs.1.date": "datePast",
+    });
+  });
+
+  it("reports the mistakes of different flights all at once", () => {
+    const [first, second, third] = validMultiCity.legs;
+    const query = {
+      ...validMultiCity,
+      legs: [
+        { ...first, origin: "sfo" },
+        { ...second, destination: second.origin },
+        { ...third, date: "2026-12-04" },
+      ],
+      passengers: 0,
+    };
+    expect(errorsOf(schema, query)).toEqual({
+      "legs.0.origin": "airport",
+      "legs.1.destination": "sameAirport",
+      "legs.2.date": "dateOrder",
       passengers: "passengers",
     });
   });

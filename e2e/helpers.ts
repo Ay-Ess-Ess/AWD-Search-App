@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { en } from "../src/i18n/messages/en";
 
 /** The demo accounts that exist in the seed data. */
@@ -37,12 +37,17 @@ export async function openAs(page: Page, account: Account): Promise<void> {
 }
 
 /**
- * Chooses a day in the date picker of the search form with the keyboard,
- * the way a person would: the calendar opens on today, and every Arrow Down
- * is one week, every Arrow Right one day.
+ * Chooses a day in a date picker of the search form with the keyboard, the
+ * way a person would: the calendar opens on today (or on the first day that
+ * can be chosen, for a later flight), and every Arrow Down is one week,
+ * every Arrow Right one day. `scope` is the flight whose date to choose.
  */
-export async function chooseDaysFromToday(page: Page, days: number): Promise<void> {
-  await page.getByRole("button", { name: new RegExp(`^${t.search.form.date}`) }).click();
+export async function chooseDaysFromToday(
+  page: Page,
+  days: number,
+  scope: Page | Locator = page,
+): Promise<void> {
+  await scope.getByRole("button", { name: new RegExp(`^${t.search.form.date}`) }).click();
   // The calendar puts the focus on today once it is open; keys pressed before that are lost.
   await expect(page.locator("[data-day]:focus")).toHaveCount(1);
   for (let week = 0; week < Math.floor(days / 7); week += 1) await page.keyboard.press("ArrowDown");

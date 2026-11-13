@@ -10,7 +10,16 @@
  */
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import type { ExtensionState, Id, PriceRuleDraft, Role, SearchQuery, Settings } from "@/core/types";
+import type { AwardAccountInput, LiveSearchStatus } from "@/core/award-search";
+import type {
+  ExtensionState,
+  Id,
+  LegQuery,
+  PriceRuleDraft,
+  Role,
+  SearchQuery,
+  Settings,
+} from "@/core/types";
 import { getDataSource } from "@/data";
 import type { InviteInput } from "@/data/ports";
 
@@ -25,6 +34,7 @@ export const queryKeys = {
   audit: ["audit"],
   extension: ["extension"],
   dashboard: ["dashboard"],
+  liveSearch: ["live-search"],
 } as const;
 
 type ListName = keyof typeof queryKeys;
@@ -139,6 +149,13 @@ export function useUpdateSettings() {
   });
 }
 
+/** Gives the signed-in person a new password of their own choosing. */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (newPassword: string) => getDataSource().auth.changePassword(newPassword),
+  });
+}
+
 export function useInviteUser() {
   const client = useQueryClient();
   return useMutation({
@@ -169,6 +186,94 @@ export function useResetPassword() {
   return useMutation({
     mutationFn: (userId: Id) => getDataSource().team.resetPassword(userId),
     onSuccess: () => reload(client, ["audit"]),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Live search
+// ---------------------------------------------------------------------------
+
+/** How often the accounts list reloads: quickly while the worker is signing in or waits for a code. */
+const SIGNING_IN_REFRESH_MS = 3_000;
+const ACCOUNTS_REFRESH_MS = 15_000;
+
+function isSigningIn(status: LiveSearchStatus | undefined): boolean {
+  return (
+    status?.online === true &&
+    status.worker.accounts.some(
+      (account) => account.state === "signing_in" || account.state === "needs_code",
+    )
+  );
+}
+
+/** The airline accounts the live search uses (admins only). */
+export function useLiveSearchStatus(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.liveSearch,
+    queryFn: () => getDataSource().liveSearch.getStatus(),
+    enabled,
+    refetchInterval: (query) =>
+      isSigningIn(query.state.data) ? SIGNING_IN_REFRESH_MS : ACCOUNTS_REFRESH_MS,
+  });
+}
+
+/** Searches one flight live on the airline's own site. */
+export function useSearchFlight() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { airlineId: Id; leg: LegQuery }) =>
+      getDataSource().liveSearch.searchLeg(input.airlineId, input.leg),
+    onSettled: () => reload(client, ["liveSearch"]),
+  });
+}
+
+export function useAddAwardAccount() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: AwardAccountInput) => getDataSource().liveSearch.addAccount(input),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
+export function useChangeAccountPassword() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { accountId: Id; account: AwardAccountInput }) =>
+      getDataSource().liveSearch.changePassword(input.accountId, input.account),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
+export function useSubmitAccountCode() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { accountId: Id; code: string }) =>
+      getDataSource().liveSearch.submitCode(input.accountId, input.code),
+    onSettled: () => reload(client, ["liveSearch"]),
+  });
+}
+
+export function useRemoveAwardAccount() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (accountId: Id) => getDataSource().liveSearch.removeAccount(accountId),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
+export function useSignInAccountNow() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (accountId: Id) => getDataSource().liveSearch.signInNow(accountId),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
+export function useClearAccountBan() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (accountId: Id) => getDataSource().liveSearch.clearBan(accountId),
+    onSuccess: () => reload(client, ["liveSearch"]),
   });
 }
 

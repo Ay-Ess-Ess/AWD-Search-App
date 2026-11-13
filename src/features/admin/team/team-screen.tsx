@@ -2,8 +2,8 @@
 
 /**
  * Admin → Team: everybody who can use the tool, with their role and status.
- * Admins invite people, send password reset links and remove members; the
- * owner also changes roles.
+ * Admins add people, reset passwords and remove members; the owner also
+ * changes roles.
  */
 import { PageHeader } from "@/components/ui/page-header";
 import { useTeam } from "@/data/hooks";
@@ -12,6 +12,7 @@ import { LoadError } from "@/features/shell/load-error";
 import { useT } from "@/i18n";
 
 import { InviteCard } from "./invite-card";
+import { StartingPasswordDialog } from "./starting-password-dialog";
 import { TeamConfirmDialog } from "./team-confirm-dialog";
 import type { TeamViewer } from "./team-rules";
 import { TeamTable } from "./team-table";
@@ -68,6 +69,8 @@ export function TeamScreen() {
           onConfirm={teamActions.confirm}
         />
       ) : null}
+
+      <StartingPasswordDialog revealed={teamActions.revealed} onClose={teamActions.closeRevealed} />
     </>
   );
 }

@@ -23,6 +23,8 @@ export const PERMISSIONS = [
   /** Extension page and content texts. */
   "content.manage",
   "audit.view",
+  /** Add the team's airline accounts for live search, sign them in, clear bans. */
+  "accounts.manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -38,6 +40,7 @@ const ADMIN: readonly Permission[] = [
   "team.manage",
   "content.manage",
   "audit.view",
+  "accounts.manage",
 ];
 
 const OWNER: readonly Permission[] = [...ADMIN, "team.manage_roles"];

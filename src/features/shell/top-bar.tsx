@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AccountMenu } from "@/features/shell/account-menu";
 import { Brand } from "@/features/shell/brand";
 import { DemoControls } from "@/features/shell/demo-controls";
 import { SignedInOnly } from "@/features/shell/signed-in-only";
@@ -25,12 +26,12 @@ export function TopBar() {
   );
 }
 
-/** The demo menu and the theme switch, once the browser session is known. Shared by both top bars. */
+/** The account menu (or the demo menu) and the theme switch, once the session is known. Shared by both top bars. */
 export function HeaderControls() {
   return (
     <Suspense fallback={<Skeleton className="h-9 w-40 rounded-full" />}>
       <SignedInOnly>
-        {IS_DEMO ? <DemoControls /> : null}
+        {IS_DEMO ? <DemoControls /> : <AccountMenu />}
         <ThemeToggle />
       </SignedInOnly>
     </Suspense>

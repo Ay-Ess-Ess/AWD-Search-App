@@ -46,7 +46,8 @@ function ManageTopBar() {
     <header className="sticky top-0 z-30 border-b border-border bg-bg">
       <div className="mx-auto flex h-14 w-full max-w-[1240px] items-center gap-2.5 px-[clamp(14px,3vw,28px)]">
         <Brand href={ROUTES.manage} tag={t.common.manage.suffix} />
-        <ButtonLink href={ROUTES.search} size="sm" variant="pill" className="hidden sm:inline-flex">
+        {/* Not on phones: the bar has no room. `!` beats the button's own `inline-flex`. */}
+        <ButtonLink href={ROUTES.search} size="sm" variant="pill" className="max-sm:hidden!">
           <span aria-hidden="true">←</span>
           {t.common.manage.toSearch}
         </ButtonLink>

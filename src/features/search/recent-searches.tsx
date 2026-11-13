@@ -8,14 +8,14 @@
 import { useId } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { VisuallyHidden } from "@/components/ui/visually-hidden";
-import type { Airline, IsoDate, Search } from "@/core/types";
+import type { Airline, IsoDate, Search, SearchQuery } from "@/core/types";
 import { useAirlines, useSearches } from "@/data/hooks";
 import { useCurrentUser } from "@/features/auth/auth-provider";
 import { LoadError } from "@/features/shell/load-error";
 import { useT } from "@/i18n";
 import { RecentSearchRow } from "./recent-search-row";
 import { ownRecentSearches, searchAgainQuery } from "./recent-search-helpers";
-import { toSearchableAirline } from "./searchable-airlines";
+import { toSearchableAirline, type SearchableAirline } from "./searchable-airlines";
 
 /** How many placeholder rows stand in for the list while it loads. */
 const SKELETON_ROWS = ["first", "second", "third"] as const;
@@ -26,9 +26,19 @@ export interface RecentSearchesProps {
   today: IsoDate;
   /** Puts the values of a search back into the trip form. */
   onUseAgain: (search: Search) => void;
+  /** Called when "Search again" opened the first flight of a search. */
+  onSearchedAgain: (search: Search, searchable: SearchableAirline, query: SearchQuery) => void;
+  /** Called when "Search again" should run a live search. */
+  onSearchAgainLive: (search: Search, searchable: SearchableAirline, query: SearchQuery) => void;
 }
 
-export function RecentSearches({ now, today, onUseAgain }: RecentSearchesProps) {
+export function RecentSearches({
+  now,
+  today,
+  onUseAgain,
+  onSearchedAgain,
+  onSearchAgainLive,
+}: RecentSearchesProps) {
   const t = useT();
   const headingId = useId();
   const searches = useSearches();
@@ -50,6 +60,8 @@ export function RecentSearches({ now, today, onUseAgain }: RecentSearchesProps) 
           now={now}
           today={today}
           onUseAgain={onUseAgain}
+          onSearchedAgain={onSearchedAgain}
+          onSearchAgainLive={onSearchAgainLive}
         />
       );
     }
@@ -79,6 +91,8 @@ function RecentSearchList({
   now,
   today,
   onUseAgain,
+  onSearchedAgain,
+  onSearchAgainLive,
 }: RecentSearchesProps & {
   searches: readonly Search[];
   airlines: readonly Airline[];
@@ -109,6 +123,8 @@ function RecentSearchList({
             searchAgainQuery={searchAgainQuery(search, today)}
             now={now}
             onUseAgain={onUseAgain}
+            onSearchedAgain={onSearchedAgain}
+            onSearchAgainLive={onSearchAgainLive}
           />
         );
       })}

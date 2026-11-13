@@ -1,21 +1,26 @@
 import { describe, expect, it } from "vitest";
 import { makeSearch, makeUser } from "@/core/test-fixtures";
+import type { AirportCode, TripLeg } from "@/core/types";
 import { filterSearches, NO_FILTERS, peopleInHistory } from "./history-filter";
 
 const sam = makeUser({ id: "user-sam", name: "Sam Rivera" });
 const alex = makeUser({ id: "user-alex", name: "Alex Morgan" });
 
+/** One business-class flight on 1 December between two airports. */
+function flight(origin: AirportCode, destination: AirportCode, date = "2026-12-01"): TripLeg {
+  return { origin, destination, date, cabin: "business" };
+}
+
 const searches = [
-  makeSearch({ id: "s1", userId: "user-sam", origin: "EWR", destination: "LHR" }),
+  makeSearch({ id: "s1", userId: "user-sam", legs: [flight("EWR", "LHR")] }),
   makeSearch({
     id: "s2",
     userId: "user-alex",
     airlineId: "airline-other",
-    origin: "SFO",
-    destination: "NRT",
+    legs: [flight("SFO", "NRT")],
     createdAt: "2026-11-10T12:00:00.000Z",
   }),
-  makeSearch({ id: "s3", userId: "user-gone", origin: "JFK", destination: "LHR" }),
+  makeSearch({ id: "s3", userId: "user-gone", legs: [flight("JFK", "LHR")] }),
 ];
 
 function ids(list: readonly { id: string }[]): string[] {
@@ -40,6 +45,24 @@ describe("filterSearches", () => {
     expect(ids(filterSearches(searches, { ...NO_FILTERS, route: "lhr" }))).toEqual(["s1", "s3"]);
     expect(ids(filterSearches(searches, { ...NO_FILTERS, route: "EWR-LHR" }))).toEqual(["s1"]);
     expect(ids(filterSearches(searches, { ...NO_FILTERS, route: " nrt  sfo " }))).toEqual(["s2"]);
+  });
+
+  it("matches an airport that only a later flight of a multi-city trip uses", () => {
+    const multiCity = makeSearch({
+      id: "s4",
+      tripType: "multi_city",
+      legs: [
+        flight("IAD", "FRA", "2026-12-01"),
+        flight("FRA", "ATH", "2026-12-05"),
+        flight("ATH", "IAD", "2026-12-12"),
+      ],
+    });
+    const withTrip = [...searches, multiCity];
+
+    expect(ids(filterSearches(withTrip, { ...NO_FILTERS, route: "ath" }))).toEqual(["s4"]);
+    // Two codes from different flights of the same trip both have to be on it.
+    expect(ids(filterSearches(withTrip, { ...NO_FILTERS, route: "IAD ATH" }))).toEqual(["s4"]);
+    expect(ids(filterSearches(withTrip, { ...NO_FILTERS, route: "ATH LHR" }))).toEqual([]);
   });
 
   it("keeps the searches made between two days, both included", () => {

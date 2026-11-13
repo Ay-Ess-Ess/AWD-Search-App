@@ -43,3 +43,6 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# United search worker: saved sign-ins, account list, captured answers
+/.worker-data

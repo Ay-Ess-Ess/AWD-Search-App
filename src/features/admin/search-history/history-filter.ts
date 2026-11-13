@@ -5,13 +5,14 @@
  * Plain functions without React, so they can be tested on their own.
  */
 import { toIsoDate } from "@/core/format";
+import { tripAirports } from "@/core/trips";
 import type { Id, IsoDate, Search, User } from "@/core/types";
 
 /** What the admin chose. `null` and "" mean: this filter is not in use. */
 export interface HistoryFilters {
   userId: Id | null;
   airlineId: Id | null;
-  /** Airport codes, looked for in the origin and the destination, e.g. "lhr" or "EWR-LHR". */
+  /** Airport codes, looked for among every airport of the trip, e.g. "lhr" or "EWR-LHR". */
   route: string;
   /** First day to show, as "2026-11-13", or "" for no limit. */
   dateFrom: IsoDate | "";
@@ -28,7 +29,7 @@ export const NO_FILTERS: HistoryFilters = {
 };
 
 /**
- * True when the search goes from or to every code the admin typed. Codes are
+ * True when the trip goes from, to or through every code the admin typed. Codes are
  * separated by anything that is not a letter, so "EWR-LHR", "ewr lhr" and
  * "LHR" all work; a part of a code ("LH") matches too.
  */
@@ -37,7 +38,8 @@ function matchesRoute(search: Search, route: string): boolean {
     .toUpperCase()
     .split(/[^A-Z]+/)
     .filter(Boolean);
-  return parts.every((part) => search.origin.includes(part) || search.destination.includes(part));
+  const airports = tripAirports(search);
+  return parts.every((part) => airports.some((airport) => airport.includes(part)));
 }
 
 function matchesDates(search: Search, dateFrom: string, dateTo: string): boolean {

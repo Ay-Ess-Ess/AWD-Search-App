@@ -2,7 +2,8 @@ import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 /**
- * Unit tests cover the framework-free logic in `src/core` and `src/data`.
+ * Unit tests cover the framework-free logic in `src/core` and `src/data`, and
+ * the parts of the United search worker that need no browser.
  * Screens are covered by the Playwright tests in `e2e/`.
  */
 export default defineConfig({
@@ -11,6 +12,6 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "worker/**/*.test.ts"],
   },
 });

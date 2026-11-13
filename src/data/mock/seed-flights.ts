@@ -1,11 +1,20 @@
 /**
  * The invented searches and award options the demo starts with. Everything
  * is written relative to "now" (searched 12 minutes ago, flying in 21 days),
- * so the board looks fresh whenever the demo is opened or reset.
+ * so the data looks fresh whenever the demo is opened or reset.
  *
  * The flights are made up. Airport codes are real so the screens look right.
  */
-import type { AirportCode, Cabin, Id, SavedOption, Search, User } from "@/core/types";
+import type {
+  AirportCode,
+  Cabin,
+  Id,
+  SavedOption,
+  Search,
+  TripLeg,
+  TripType,
+  User,
+} from "@/core/types";
 import { MIRA_EMAIL, OWNER_EMAIL, SAM_EMAIL } from "./accounts";
 import { atTime, calendarDayAhead, dayAfter, minutesAgo } from "./dates";
 
@@ -32,16 +41,22 @@ interface SeedOption {
   operatingAirlines?: string[];
 }
 
-interface SeedSearch {
+interface SeedLeg {
   origin: AirportCode;
   destination: AirportCode;
   /** The flight date, in days from today. */
   daysAhead: number;
   cabin: Cabin;
+}
+
+interface SeedSearch {
+  tripType: TripType;
+  legs: SeedLeg[];
   passengers: number;
   /** Email of the team member who ran the search and saw its options. */
   searchedBy: string;
   minutesAgo: number;
+  /** Options seen on the results page of the trip's first flight. */
   options: SeedOption[];
 }
 
@@ -51,20 +66,19 @@ const MINUTES_PER_HOUR = 60;
 const SEED_SEARCHES: readonly SeedSearch[] = [
   {
     // No options yet: this one only appears under "recent searches".
-    origin: "LAX",
-    destination: "SYD",
-    daysAhead: 60,
-    cabin: "business",
+    tripType: "one_way",
+    legs: [{ origin: "LAX", destination: "SYD", daysAhead: 60, cabin: "business" }],
     passengers: 1,
     searchedBy: MIRA_EMAIL,
     minutesAgo: 5,
     options: [],
   },
   {
-    origin: "EWR",
-    destination: "LHR",
-    daysAhead: 21,
-    cabin: "business",
+    tripType: "round_trip",
+    legs: [
+      { origin: "EWR", destination: "LHR", daysAhead: 21, cabin: "business" },
+      { origin: "LHR", destination: "EWR", daysAhead: 28, cabin: "business" },
+    ],
     passengers: 1,
     searchedBy: SAM_EMAIL,
     minutesAgo: 12,
@@ -121,10 +135,8 @@ const SEED_SEARCHES: readonly SeedSearch[] = [
     ],
   },
   {
-    origin: "ORD",
-    destination: "DEN",
-    daysAhead: 9,
-    cabin: "economy",
+    tripType: "one_way",
+    legs: [{ origin: "ORD", destination: "DEN", daysAhead: 9, cabin: "economy" }],
     passengers: 1,
     searchedBy: MIRA_EMAIL,
     minutesAgo: 3 * MINUTES_PER_HOUR,
@@ -159,10 +171,12 @@ const SEED_SEARCHES: readonly SeedSearch[] = [
     ],
   },
   {
-    origin: "IAD",
-    destination: "FRA",
-    daysAhead: 30,
-    cabin: "premium_economy",
+    tripType: "multi_city",
+    legs: [
+      { origin: "IAD", destination: "FRA", daysAhead: 30, cabin: "premium_economy" },
+      { origin: "FRA", destination: "ATH", daysAhead: 34, cabin: "economy" },
+      { origin: "ATH", destination: "IAD", daysAhead: 41, cabin: "premium_economy" },
+    ],
     passengers: 1,
     searchedBy: OWNER_EMAIL,
     minutesAgo: 26 * MINUTES_PER_HOUR,
@@ -191,10 +205,8 @@ const SEED_SEARCHES: readonly SeedSearch[] = [
   },
   {
     // Two days old on purpose: the board marks these rows as stale.
-    origin: "SFO",
-    destination: "NRT",
-    daysAhead: 45,
-    cabin: "business",
+    tripType: "one_way",
+    legs: [{ origin: "SFO", destination: "NRT", daysAhead: 45, cabin: "business" }],
     passengers: 2,
     searchedBy: SAM_EMAIL,
     minutesAgo: 48 * MINUTES_PER_HOUR,
@@ -251,18 +263,23 @@ export function buildSeedSearches(
 
   for (const seed of SEED_SEARCHES) {
     const userId = userIdByEmail(users, seed.searchedBy);
-    const flightDay = calendarDayAhead(now, seed.daysAhead);
     const searchedAt = minutesAgo(now, seed.minutesAgo);
+    const legs: TripLeg[] = seed.legs.map((leg) => ({
+      origin: leg.origin,
+      destination: leg.destination,
+      date: calendarDayAhead(now, leg.daysAhead),
+      cabin: leg.cabin,
+    }));
+    const [firstLeg] = legs;
+    const flightDay = firstLeg.date;
 
     const search: Search = {
       id: newId(),
       userId,
       airlineId,
       createdAt: searchedAt,
-      origin: seed.origin,
-      destination: seed.destination,
-      date: flightDay,
-      cabin: seed.cabin,
+      tripType: seed.tripType,
+      legs,
       passengers: seed.passengers,
     };
     searches.push(search);
@@ -277,8 +294,8 @@ export function buildSeedSearches(
         // The options were read from the airline page right after the search.
         seenAt: searchedAt,
         seenBy: userId,
-        origin: seed.origin,
-        destination: seed.destination,
+        origin: firstLeg.origin,
+        destination: firstLeg.destination,
         departsAt: atTime(flightDay, option.departs),
         arrivesAt: atTime(arrivalDay, option.arrives),
         stops: stopAirports.length,

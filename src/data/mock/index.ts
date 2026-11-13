@@ -8,11 +8,14 @@
  * a browser, and only once the data source is actually used.
  */
 import type { Id } from "@/core/types";
+import type { LiveSearchSource } from "@/lib/env";
 import type { DataSource } from "../ports";
+import { createWorkerLiveSearchPort } from "../worker/live-search-port";
 import { createAuditPort, createDashboardPort, createExtensionPort } from "./admin-ports";
 import { createAirlinesPort } from "./airlines-port";
 import { createAuthPort } from "./auth-port";
 import { createDemoPort } from "./demo-port";
+import { createLiveSearchPort } from "./live-search-port";
 import { createOptionsPort } from "./options-port";
 import { createRulesPort } from "./rules-port";
 import { createSearchesPort } from "./searches-port";
@@ -26,6 +29,8 @@ export { createMemoryStorage, type MockStorage } from "./storage";
 
 /** Long enough to see loading states, short enough not to annoy. */
 const DEFAULT_LATENCY_MS = 120;
+/** A pretend live search takes this many times the latency. */
+const SEARCH_LATENCY_FACTOR = 10;
 
 export interface MockDataSourceOptions {
   /** Where the state is saved. Default: the browser's localStorage. */
@@ -36,15 +41,26 @@ export interface MockDataSourceOptions {
   latencyMs?: number;
   /** Makes ids for new rows. Tests pass a counter. */
   newId?: () => Id;
+  /**
+   * Where live searches run: "demo" invents results, "worker" calls the
+   * United search worker through the website's API routes. Default: "demo".
+   */
+  liveSearch?: LiveSearchSource;
 }
 
 export function createMockDataSource(options: MockDataSourceOptions = {}): DataSource {
+  const latencyMs = options.latencyMs ?? DEFAULT_LATENCY_MS;
   const store = createMockStore({
     storage: options.storage ?? createBrowserStorage(),
     now: options.now ?? (() => new Date()),
-    latencyMs: options.latencyMs ?? DEFAULT_LATENCY_MS,
+    latencyMs,
     newId: options.newId ?? (() => crypto.randomUUID()),
   });
+  const liveSearch =
+    options.liveSearch === "worker"
+      ? // The worker cannot see the demo session, so the demo checks who may ask.
+        createWorkerLiveSearchPort((permission) => store.read(permission, () => undefined))
+      : createLiveSearchPort(store, { searchDelayMs: latencyMs * SEARCH_LATENCY_FACTOR });
 
   return {
     auth: createAuthPort(store),
@@ -57,6 +73,7 @@ export function createMockDataSource(options: MockDataSourceOptions = {}): DataS
     audit: createAuditPort(store),
     extension: createExtensionPort(store),
     dashboard: createDashboardPort(store),
+    liveSearch,
     demo: createDemoPort(store),
   };
 }

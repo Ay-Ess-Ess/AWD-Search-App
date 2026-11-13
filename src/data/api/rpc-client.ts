@@ -1,0 +1,56 @@
+/**
+ * Calls the website's API from the browser: POST /api/rpc/<area>/<method>
+ * with the method's arguments. Answers come back as { data } or { error },
+ * and an error becomes an `AppError` with the same code the demo data
+ * source would have used, so screens handle both the same way.
+ */
+import { RPC_PATH, TIME_ZONE_HEADER } from "@/core/api-protocol";
+import { AppError, isAppErrorCode } from "@/core/errors";
+import type { DataSource } from "../ports";
+
+/** The parts of the data contract the API answers (see src/server/rpc/define.ts). */
+type ApiAreas = Pick<
+  DataSource,
+  "airlines" | "rules" | "searches" | "options" | "settings" | "team" | "audit" | "dashboard"
+>;
+
+/** Reads `{ data }` or `{ error }` from an answer. */
+export async function readAnswer(response: Response): Promise<unknown> {
+  const body: unknown = await response.json().catch(() => null);
+  if (response.ok && typeof body === "object" && body !== null && "data" in body) {
+    return body.data;
+  }
+  const code = typeof body === "object" && body !== null && "error" in body ? body.error : null;
+  throw new AppError(isAppErrorCode(code) ? code : "unknown");
+}
+
+async function call(area: string, method: string, args: unknown[]): Promise<unknown> {
+  let response: Response;
+  try {
+    response = await fetch(`${RPC_PATH}/${area}/${method}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        [TIME_ZONE_HEADER]: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      },
+      body: JSON.stringify({ args }),
+    });
+  } catch {
+    // Offline, or the server could not be reached.
+    throw new AppError("unknown");
+  }
+  return readAnswer(response);
+}
+
+/**
+ * One method of the data contract, answered by the API. The method name
+ * must exist in the contract; what comes back is trusted to match it, as the
+ * server builds it from the same types.
+ */
+export function apiMethod<
+  Area extends keyof ApiAreas,
+  Method extends keyof ApiAreas[Area] & string,
+>(area: Area, method: Method): ApiAreas[Area][Method] {
+  const run = (...args: unknown[]) => call(area, method, args);
+  return run as ApiAreas[Area][Method];
+}

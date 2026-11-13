@@ -1,19 +1,21 @@
-import { DATA_SOURCE } from "@/lib/env";
+import { DATA_SOURCE, LIVE_SEARCH } from "@/lib/env";
+import { createApiDataSource } from "./api";
 import { createMockDataSource } from "./mock";
 import type { DataSource } from "./ports";
 
 /**
  * The one place that decides where data comes from.
  *
- * Today there is a single choice: the demo data source that lives in the
- * browser. When the backend exists, add an HTTP implementation of
- * `DataSource` (calling the API routes), list it in `DATA_SOURCES` in
- * `src/lib/env.ts`, and add its case below. Nothing else has to change.
+ * Two choices (see DATA_SOURCE in src/lib/env.ts): the Supabase database
+ * behind the website's API, or demo data that lives in the browser. Both
+ * implement the same `DataSource` contract, so no screen changes.
  */
 function createDataSource(): DataSource {
   switch (DATA_SOURCE) {
+    case "api":
+      return createApiDataSource();
     case "mock":
-      return createMockDataSource();
+      return createMockDataSource({ liveSearch: LIVE_SEARCH });
   }
 }
 

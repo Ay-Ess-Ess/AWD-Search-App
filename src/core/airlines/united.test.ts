@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { SearchQuery } from "../types";
+import type { LegQuery } from "../types";
 import { getAirlineSite } from "./index";
 import { united } from "./united";
 
-const query: SearchQuery = {
+const query: LegQuery = {
   origin: "SFO",
   destination: "NRT",
   date: "2026-12-01",

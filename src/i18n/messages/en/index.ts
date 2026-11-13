@@ -1,3 +1,5 @@
+import { account } from "./account";
+import { adminAccounts } from "./admin-accounts";
 import { adminAirlines } from "./admin-airlines";
 import { adminAudit } from "./admin-audit";
 import { adminDashboard } from "./admin-dashboard";
@@ -19,6 +21,7 @@ import { ui } from "./ui";
 export const en = {
   common,
   ui,
+  account,
   pricing,
   extension,
   airlines,
@@ -30,4 +33,5 @@ export const en = {
   adminTeam,
   adminExtension,
   adminAudit,
+  adminAccounts,
 };

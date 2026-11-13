@@ -26,6 +26,7 @@ export const common = {
     team: "Team",
     extension: "Extension",
     audit: "Audit log",
+    accounts: "United accounts",
   },
 
   adminAccess: {
@@ -54,6 +55,21 @@ export const common = {
     premium_economy: "Premium Economy",
     business: "Business",
     first: "First",
+  },
+
+  /** The keys are the `TripType` values. */
+  tripTypes: {
+    one_way: "One way",
+    round_trip: "Round trip",
+    multi_city: "Multi-city",
+  },
+
+  /** How a trip's days are written in lists (recent searches, search history). */
+  trip: {
+    /** A round trip: "Thu 10 Dec – Thu 17 Dec". */
+    dateRange: "{from} – {to}",
+    /** A multi-city trip: "3 flights from Thu 10 Dec". */
+    flightsFrom: { one: "{count} flight from {date}", other: "{count} flights from {date}" },
   },
 
   roles: {
@@ -117,7 +133,11 @@ export const common = {
     sameAirport: "From and To must be different airports.",
     date: "Enter a valid date.",
     datePast: "The date cannot be in the past.",
+    dateOrder: "This flight cannot leave before the flight before it.",
+    returnRoute: "The return flight must fly back between the same airports.",
+    legs: "This trip has the wrong number of flights.",
     passengers: "Passengers must be between 1 and 9.",
+    password: "Use 10 to 72 characters.",
     rate: "Enter a rate of zero or more, for example 0.016.",
     rateTooHigh: "A rate above 1 per mile is not allowed.",
     rateDecimals: "Use at most six decimals.",

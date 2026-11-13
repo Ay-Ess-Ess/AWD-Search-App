@@ -9,14 +9,17 @@
 import { z } from "zod";
 import { isValidIsoDate } from "./format";
 import { RATE_DECIMALS } from "./pricing";
+import { fliesBack, hasValidLegCount } from "./trips";
 import {
   CABINS,
   ROUNDING_STEPS,
+  TRIP_TYPES,
   type IsoDate,
   type PriceRuleDraft,
   type Role,
   type SearchQuery,
   type Settings,
+  type TripLeg,
 } from "./types";
 
 /** Written out by hand because `src/core` must not import from the i18n folder. */
@@ -27,7 +30,11 @@ export const VALIDATION_MESSAGE_KEYS = [
   "sameAirport",
   "date",
   "datePast",
+  "dateOrder",
+  "returnRoute",
+  "legs",
   "passengers",
+  "password",
   "rate",
   "rateTooHigh",
   "rateDecimals",
@@ -103,11 +110,8 @@ function isHttpsUrl(value: string): boolean {
 // Search form
 // ---------------------------------------------------------------------------
 
-/**
- * The search form. `today` is the viewer's current day ("2026-11-13"); it is a
- * parameter because nothing in `src/core` reads the clock itself.
- */
-export function searchQuerySchema(today: IsoDate) {
+/** One flight of the search form. */
+function tripLegSchema(today: IsoDate) {
   return z
     .object(
       {
@@ -122,11 +126,10 @@ export function searchQuerySchema(today: IsoDate) {
           // off the "From and To differ" check below.)
           .refine((date) => !isValidIsoDate(date) || date >= today, { error: "datePast" }),
         cabin: z.enum(CABINS, { error: "required" }),
-        passengers: passengersSchema,
       },
       { error: "required" },
     )
-    .refine((query) => query.origin !== query.destination, {
+    .refine((leg) => leg.origin !== leg.destination, {
       error: "sameAirport",
       // Shown under "To": that is the field people change to fix it.
       path: ["destination"],
@@ -135,7 +138,63 @@ export function searchQuerySchema(today: IsoDate) {
       // The check needs nothing but two valid airports, so it runs whenever
       // those are there and the form shows all its mistakes at once.
       when: (payload) => routeSchema.safeParse(payload.value).success,
-    }) satisfies z.ZodType<SearchQuery>;
+    }) satisfies z.ZodType<TripLeg>;
+}
+
+/** The parts of a trip that the whole-trip checks read: enough to run them safely. */
+const tripOutlineSchema = z.object({
+  tripType: z.enum(TRIP_TYPES),
+  legs: z.array(z.object({ origin: z.string(), destination: z.string(), date: z.string() })),
+});
+
+/**
+ * The search form. `today` is the viewer's current day ("2026-11-13"); it is a
+ * parameter because nothing in `src/core` reads the clock itself.
+ *
+ * Errors of a flight carry its place in the trip, e.g. "legs.1.date".
+ */
+export function searchQuerySchema(today: IsoDate) {
+  return z
+    .object(
+      {
+        tripType: z.enum(TRIP_TYPES, { error: "required" }),
+        legs: z.array(tripLegSchema(today), { error: "required" }),
+        passengers: passengersSchema,
+      },
+      { error: "required" },
+    )
+    .superRefine(
+      (query, context) => {
+        if (!hasValidLegCount(query.tripType, query.legs.length)) {
+          context.addIssue({ code: "custom", message: "legs", path: ["legs"] });
+          return;
+        }
+
+        const [outbound, back] = query.legs;
+        if (query.tripType === "round_trip" && !fliesBack(outbound, back)) {
+          // On the return flight: the form fills its airports from the outbound flight.
+          context.addIssue({ code: "custom", message: "returnRoute", path: ["legs", 1, "origin"] });
+        }
+
+        query.legs.forEach((leg, index) => {
+          const before = query.legs[index - 1];
+          // A day that does not exist already has its own message.
+          if (before === undefined || !isValidIsoDate(before.date) || !isValidIsoDate(leg.date)) {
+            return;
+          }
+          // Days written as "YYYY-MM-DD" sort correctly as plain text.
+          if (leg.date < before.date) {
+            context.addIssue({
+              code: "custom",
+              message: "dateOrder",
+              path: ["legs", index, "date"],
+            });
+          }
+        });
+      },
+      // Runs beside the mistakes inside single flights (as "sameAirport" does above).
+      { when: (payload) => tripOutlineSchema.safeParse(payload.value).success },
+    ) satisfies z.ZodType<SearchQuery>;
 }
 
 // ---------------------------------------------------------------------------
@@ -235,6 +294,16 @@ export const signInSchema = z.object(
   },
   { error: "required" },
 );
+
+/** The shortest and longest password a person can choose (the sign-in service stops at 72). */
+export const MIN_PASSWORD_LENGTH = 10;
+export const MAX_PASSWORD_LENGTH = 72;
+
+/** A new password a person chooses for themselves. */
+export const newPasswordSchema = z
+  .string({ error: "password" })
+  .min(MIN_PASSWORD_LENGTH, { error: "password" })
+  .max(MAX_PASSWORD_LENGTH, { error: "password" });
 
 // ---------------------------------------------------------------------------
 // Price preview in the rule editor

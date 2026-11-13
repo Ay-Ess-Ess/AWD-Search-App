@@ -3,7 +3,14 @@
  * results page in the demo. The options are made up, but they follow the
  * patterns of a real page and are always the same for the same search.
  */
-import { CABINS, type AirportCode, type AwardOption, type Cabin, type Search } from "@/core/types";
+import {
+  CABINS,
+  type AirportCode,
+  type AwardOption,
+  type Cabin,
+  type Search,
+  type TripLeg,
+} from "@/core/types";
 import { addMinutes, atTime } from "./dates";
 import { createDice, type Dice } from "./dice";
 
@@ -80,19 +87,19 @@ function hasOneStop(index: number): boolean {
 }
 
 function buildOption(
-  search: Search,
+  leg: TripLeg,
   profile: CaptureProfile,
   dice: Dice,
   index: number,
   nonstopMinutes: number,
 ): AwardOption {
-  const cabin = index < OPTIONS_IN_SEARCHED_CABIN ? search.cabin : pick(dice, CABINS);
+  const cabin = index < OPTIONS_IN_SEARCHED_CABIN ? leg.cabin : pick(dice, CABINS);
   const isSaver = dice.roll(2) === 0;
 
   const departureHour = 6 + dice.roll(16);
   const departureMinute = 5 * dice.roll(12);
   const departure = `${String(departureHour).padStart(2, "0")}:${String(departureMinute).padStart(2, "0")}`;
-  const departsAt = atTime(search.date, departure);
+  const departsAt = atTime(leg.date, departure);
 
   const flightNumbers = [flightNumber(dice, profile.flightPrefix)];
   const operatingAirlines = [profile.airlineName];
@@ -100,9 +107,7 @@ function buildOption(
   let travelMinutes = nonstopMinutes + 5 * dice.roll(5);
 
   // A hub that is the origin or the destination cannot be a stop on the way.
-  const possibleHubs = profile.hubs.filter(
-    (hub) => hub !== search.origin && hub !== search.destination,
-  );
+  const possibleHubs = profile.hubs.filter((hub) => hub !== leg.origin && hub !== leg.destination);
   if (hasOneStop(index) && possibleHubs.length > 0) {
     const partner = pick(dice, profile.partners);
     stopAirports.push(pick(dice, possibleHubs));
@@ -113,8 +118,8 @@ function buildOption(
   }
 
   return {
-    origin: search.origin,
-    destination: search.destination,
+    origin: leg.origin,
+    destination: leg.destination,
     departsAt,
     arrivesAt: addMinutes(departsAt, travelMinutes),
     stops: stopAirports.length,
@@ -132,21 +137,34 @@ function buildOption(
 }
 
 /**
- * The options "found" for a search: four to six, decided only by the search
- * id. Returns an empty list for an airline that has no connector yet.
+ * The options "found" on the results page of one flight: four to six,
+ * decided only by `seed`.
+ */
+function optionsForLeg(leg: TripLeg, profile: CaptureProfile, seed: string): AwardOption[] {
+  const dice = createDice(seed);
+  const count = FEWEST_OPTIONS + dice.roll(MOST_OPTIONS - FEWEST_OPTIONS + 1);
+  // One flight time for the whole route (2 to 11 hours), so the options of a flight agree.
+  const nonstopMinutes = 120 + 15 * dice.roll(37);
+
+  const options: AwardOption[] = [];
+  for (let index = 0; index < count; index += 1) {
+    options.push(buildOption(leg, profile, dice, index, nonstopMinutes));
+  }
+  return options;
+}
+
+/**
+ * The options "found" for a search: four to six for each flight of the trip,
+ * decided only by the search id. Returns an empty list for an airline that
+ * has no connector yet.
  */
 export function simulateCapturedOptions(search: Search, airlineCode: string): AwardOption[] {
   if (!canSimulateCapture(airlineCode)) return [];
   const profile = PROFILES[airlineCode];
 
-  const dice = createDice(search.id);
-  const count = FEWEST_OPTIONS + dice.roll(MOST_OPTIONS - FEWEST_OPTIONS + 1);
-  // One flight time for the whole route (2 to 11 hours), so the options of a search agree.
-  const nonstopMinutes = 120 + 15 * dice.roll(37);
-
-  const options: AwardOption[] = [];
-  for (let index = 0; index < count; index += 1) {
-    options.push(buildOption(search, profile, dice, index, nonstopMinutes));
-  }
-  return options;
+  // The first flight uses the search id alone, so a one-way search finds the
+  // same options it always has.
+  return search.legs.flatMap((leg, index) =>
+    optionsForLeg(leg, profile, index === 0 ? search.id : `${search.id}:${index}`),
+  );
 }

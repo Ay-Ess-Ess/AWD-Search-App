@@ -2,7 +2,7 @@
 
 /**
  * The three changes an admin can make to a person on the Team page: a new
- * role, a password reset link and removal from the team.
+ * role, a password reset and removal from the team.
  *
  * A click in the table never changes anything at once. It only records a
  * request; the confirmation dialog shows it, and `confirm` sends it to the
@@ -16,6 +16,7 @@ import { useRemoveUser, useResetPassword, useSetUserRole } from "@/data/hooks";
 import { fill, useT } from "@/i18n";
 import { useReportError } from "@/lib/use-report-error";
 import { useResetOnHide } from "@/lib/use-reset-on-hide";
+import type { RevealedPassword } from "./starting-password-dialog";
 
 /** What the admin asked for, waiting for a yes or no. */
 export type TeamRequest =
@@ -35,10 +36,15 @@ export function useTeamActions() {
   // vanish while the dialog fades out. `dialogOpen` alone decides visibility.
   const [request, setRequest] = useState<TeamRequest | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  // A new starting password to show the admin once, after a reset.
+  const [revealed, setRevealed] = useState<RevealedPassword | null>(null);
 
   // The page stays alive in the background after a navigation. Without this
   // the question would still be open when the admin comes back.
-  useResetOnHide(() => setDialogOpen(false));
+  useResetOnHide(() => {
+    setDialogOpen(false);
+    setRevealed(null);
+  });
 
   function ask(nextRequest: TeamRequest) {
     setRequest(nextRequest);
@@ -74,7 +80,13 @@ export function useTeamActions() {
 
     if (request.kind === "reset") {
       resetPassword.mutate(member.id, {
-        onSuccess: () => finish(fill(t.adminTeam.confirmReset.done, { email: member.email })),
+        onSuccess: ({ startingPassword }) => {
+          finish(fill(t.adminTeam.confirmReset.done, { name: member.name }));
+          // On demo data there is no password to hand over.
+          if (startingPassword !== null) {
+            setRevealed({ name: member.name, email: member.email, password: startingPassword });
+          }
+        },
         onError: reportError,
       });
       return;
@@ -94,5 +106,8 @@ export function useTeamActions() {
     busy: setUserRole.isPending || resetPassword.isPending || removeUser.isPending,
     ask,
     confirm,
+    /** The starting password to show after a reset, or null. */
+    revealed,
+    closeRevealed: () => setRevealed(null),
   };
 }

@@ -7,7 +7,9 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { can, type Permission } from "@/core/permissions";
 import { useAuth } from "@/features/auth/auth-provider";
+import { SignInForm } from "@/features/auth/sign-in-form";
 import { useT } from "@/i18n";
+import { IS_DEMO } from "@/lib/env";
 import { ROUTES } from "@/lib/routes";
 
 /**
@@ -23,9 +25,9 @@ import { ROUTES } from "@/lib/routes";
  * Next.js checks in development that every page has such an instant
  * loading state; a browser-only layout would hide the page from that check.
  *
- * There is no sign-in page for now: the session starts by itself (see
- * `AuthProvider`). This gate decides what is SHOWN. It is not protection:
- * the data source (and later the API) checks every request by itself.
+ * While nobody is signed in it shows the sign-in form instead (on demo data
+ * the session starts by itself, see `AuthProvider`). This gate decides what
+ * is SHOWN. It is not protection: the API checks every request by itself.
  */
 export function SessionGate({
   skeleton,
@@ -40,7 +42,7 @@ export function SessionGate({
 }) {
   // On the server this suspends, and the page is sent with the fallback of
   // the page's <Suspense> boundary.
-  use(browser("The session and the demo data live in this browser."));
+  use(browser("The session lives in this browser (and the demo data, when it is used)."));
 
   const t = useT();
   const { state } = useAuth();
@@ -48,6 +50,8 @@ export function SessionGate({
   if (state.status === "loading") return skeleton;
 
   if (state.status === "signed_out") {
+    if (!IS_DEMO) return <SignInForm />;
+    // Demo data always starts a session; getting here means it could not.
     return (
       <div className="mx-auto w-full max-w-5xl px-4 py-16">
         <EmptyState

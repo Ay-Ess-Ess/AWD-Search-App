@@ -20,7 +20,7 @@ export const adminTeam = {
     email: "Invite by email",
     emailPlaceholder: "name@company.com",
     role: "Role",
-    submit: "Send invite",
+    submit: "Invite",
     done: "{email} was invited.",
     exists: "Somebody with this email is already on the team.",
     adminNeedsOwner: "Only the owner can invite an admin.",
@@ -42,9 +42,9 @@ export const adminTeam = {
 
   confirmReset: {
     title: "Reset the password of {name}?",
-    body: "A link to choose a new password is sent to {email}.",
-    confirm: "Send reset link",
-    done: "A reset link was sent to {email}.",
+    body: "{name} gets a new starting password, which you give to them. Their current password stops working.",
+    confirm: "Reset password",
+    done: "The password of {name} was reset.",
   },
 
   /** Why a control is unavailable. */

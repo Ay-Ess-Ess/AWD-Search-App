@@ -42,7 +42,8 @@ export function createTeamPort(store: MockStore): TeamPort {
         };
         call.state.users.push(invited);
         recordAudit(call, "team.invited", invited.email, null, invited.role);
-        return invited;
+        // The demo has no passwords, so there is nothing to hand over.
+        return { user: invited, startingPassword: null };
       }),
 
     setRole: (userId, role) =>
@@ -84,8 +85,9 @@ export function createTeamPort(store: MockStore): TeamPort {
     resetPassword: (userId) =>
       store.change("team.manage", (call) => {
         const member = requireTeamMember(call.state, userId);
-        // The demo sends no email; the audit entry is the only trace, as it will be on the server.
+        // The demo has no passwords; the audit entry is the only trace, as on the server.
         recordAudit(call, "team.password_reset", member.email, null, null);
+        return { startingPassword: null };
       }),
   };
 }

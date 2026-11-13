@@ -3,6 +3,7 @@
  * demo account uses the same one.
  */
 import { AppError } from "@/core/errors";
+import { newPasswordSchema } from "@/core/validation";
 import type { AuthPort } from "../ports";
 import { signedInUser } from "./access";
 import { DEMO_PASSWORD } from "./accounts";
@@ -35,6 +36,12 @@ export function createAuthPort(store: MockStore): AuthPort {
     signOut: () =>
       store.change("workspace.use", (call) => {
         call.state.session = null;
+      }),
+
+    // Demo accounts all share one password, so a new one is checked and then forgotten.
+    changePassword: (newPassword) =>
+      store.read("workspace.use", () => {
+        if (!newPasswordSchema.safeParse(newPassword).success) throw new AppError("invalid_input");
       }),
   };
 }

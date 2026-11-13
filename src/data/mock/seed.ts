@@ -14,7 +14,7 @@ import type {
   User,
 } from "@/core/types";
 import { ADMIN_EMAIL, INVITED_EMAIL, OWNER_EMAIL, SEED_PEOPLE } from "./accounts";
-import { ruleTarget, ruleValues } from "./audit-wording";
+import { ruleTarget, ruleValues } from "@/core/audit-wording";
 import { daysAgo, minutesAgo, MS_PER_MINUTE } from "./dates";
 import { buildSeedSearches } from "./seed-flights";
 import { SCHEMA_VERSION, type MockState } from "./state";

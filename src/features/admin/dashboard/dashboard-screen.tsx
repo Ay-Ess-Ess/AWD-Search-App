@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The admin dashboard, as in the design: today's date, a red alert when a
- * connector cannot read prices, four numbers, the health of every airline
+ * The admin dashboard, as in the design: today's date, a red alert when
+ * United banned a search account or a connector cannot read prices, four numbers, the health of every airline
  * connector and the latest admin changes.
  */
 import { PageHeader } from "@/components/ui/page-header";
@@ -11,6 +11,7 @@ import { useCan } from "@/features/auth/auth-provider";
 import { useT } from "@/i18n";
 import { useNow } from "@/lib/use-now";
 
+import { AccountsAlert } from "./accounts-alert";
 import { BrokenConnectorAlert } from "./broken-connector-alert";
 import { ConnectorHealthCard } from "./connector-health-card";
 import { DashboardStats } from "./dashboard-stats";
@@ -26,6 +27,7 @@ export function DashboardScreen() {
   return (
     <>
       <PageHeader title={t.adminDashboard.title} description={formatLongDay(now)} />
+      <AccountsAlert />
       <BrokenConnectorAlert now={now} />
       <DashboardStats now={now} />
 

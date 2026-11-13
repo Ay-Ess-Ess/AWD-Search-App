@@ -10,12 +10,14 @@ import {
   formatMoney,
   formatRelativeTime,
   formatRoute,
+  formatTripRoute,
   formatShortDate,
   formatTimeOfDay,
   isValidIsoDate,
   toIsoDate,
   utcDayStart,
 } from "./index";
+import type { TripLeg } from "../types";
 
 const NOW = new Date("2026-11-13T09:30:00.000Z");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -80,6 +82,38 @@ describe("formatMoney", () => {
 describe("formatRoute", () => {
   it("joins the airports with an arrow", () => {
     expect(formatRoute("EWR", "LHR")).toBe("EWR → LHR");
+  });
+});
+
+describe("formatTripRoute", () => {
+  /** A flight between the given airports; the date and cabin do not matter here. */
+  function leg(origin: string, destination: string): TripLeg {
+    return { origin, destination, date: "2026-12-01", cabin: "business" };
+  }
+
+  it("joins the two airports of a one-way trip with an arrow", () => {
+    expect(formatTripRoute({ tripType: "one_way", legs: [leg("EWR", "LHR")] })).toBe("EWR → LHR");
+  });
+
+  it("joins the two airports of a round trip with a two-way arrow", () => {
+    const legs = [leg("EWR", "LHR"), leg("LHR", "EWR")];
+    expect(formatTripRoute({ tripType: "round_trip", legs })).toBe("EWR ⇄ LHR");
+  });
+
+  it("lists every stop of a multi-city trip in the order they are flown", () => {
+    const legs = [leg("SFO", "NRT"), leg("NRT", "SIN"), leg("SIN", "SFO")];
+    expect(formatTripRoute({ tripType: "multi_city", legs })).toBe("SFO → NRT → SIN → SFO");
+  });
+
+  it("writes a slash where a flight leaves from another airport than the last one landed at", () => {
+    const legs = [leg("IAD", "FRA"), leg("MUC", "IAD")];
+    expect(formatTripRoute({ tripType: "multi_city", legs })).toBe("IAD → FRA / MUC → IAD");
+  });
+
+  it("is empty when there are no flights", () => {
+    expect(formatTripRoute({ tripType: "one_way", legs: [] })).toBe("");
+    expect(formatTripRoute({ tripType: "round_trip", legs: [] })).toBe("");
+    expect(formatTripRoute({ tripType: "multi_city", legs: [] })).toBe("");
   });
 });
 

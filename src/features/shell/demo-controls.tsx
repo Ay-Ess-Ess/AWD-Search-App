@@ -63,7 +63,14 @@ export function DemoControls() {
         <button
           type="button"
           aria-label={`${t.common.demo.badge}: ${user.name}`}
-          className={buttonClasses({ variant: "pill", size: "sm", className: "max-w-56" })}
+          // It may shrink (the name is cut short) so the bar fits a phone, where the
+          // admin panel's longer brand leaves less room. `shrink!` beats the
+          // button's own `shrink-0`.
+          className={buttonClasses({
+            variant: "pill",
+            size: "sm",
+            className: "max-w-56 min-w-0 shrink!",
+          })}
         >
           <FlaskConical className="size-3.5 shrink-0 text-warning" aria-hidden="true" />
           <span className="truncate">{user.name}</span>

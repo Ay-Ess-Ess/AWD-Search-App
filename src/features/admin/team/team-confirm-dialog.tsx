@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * The question asked before a person's role is changed, a password reset
- * link is sent or a person is removed from the team.
+ * The question asked before a person's role is changed, their password is
+ * reset or they are removed from the team.
  */
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { fill, useT, type Messages } from "@/i18n";
@@ -38,7 +38,7 @@ function confirmTexts(t: Messages, request: TeamRequest): ConfirmTexts {
     const texts = t.adminTeam.confirmReset;
     return {
       title: fill(texts.title, { name: member.name }),
-      body: fill(texts.body, { email: member.email }),
+      body: fill(texts.body, { name: member.name }),
       confirm: texts.confirm,
       tone: "default",
     };

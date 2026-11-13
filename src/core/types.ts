@@ -120,12 +120,33 @@ export interface PriceRuleDraft {
 // Searches and options
 // ---------------------------------------------------------------------------
 
-/** The four things the search form asks for, plus the number of passengers. */
-export interface SearchQuery {
+/**
+ * - one_way:    one flight
+ * - round_trip: two flights; the second flies back between the same airports
+ * - multi_city: two or more flights, each with its own airports
+ */
+export const TRIP_TYPES = ["one_way", "round_trip", "multi_city"] as const;
+export type TripType = (typeof TRIP_TYPES)[number];
+
+/** One flight of a trip: the four things the search form asks for per flight. */
+export interface TripLeg {
   origin: AirportCode;
   destination: AirportCode;
   date: IsoDate;
   cabin: Cabin;
+}
+
+/** What the search form asks for. The rules of a valid trip are in `src/core/trips.ts`. */
+export interface SearchQuery {
+  tripType: TripType;
+  /** The flights in the order they are flown, each on the same day as or after the one before. */
+  legs: TripLeg[];
+  /** Travellers on every flight of the trip. */
+  passengers: number;
+}
+
+/** One flight and the number of travellers: what an airline's award search is opened with. */
+export interface LegQuery extends TripLeg {
   passengers: number;
 }
 

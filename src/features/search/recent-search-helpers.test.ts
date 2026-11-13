@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { makeSearch } from "@/core/test-fixtures";
+import type { TripLeg } from "@/core/types";
 import { ownRecentSearches, RECENT_SEARCH_LIMIT, searchAgainQuery } from "./recent-search-helpers";
 
 const TODAY = "2026-11-13";
+
+/** A one-way business-class flight from Newark to London on the given day. */
+function outboundOn(date: string): TripLeg {
+  return { origin: "EWR", destination: "LHR", date, cabin: "business" };
+}
 
 describe("ownRecentSearches", () => {
   it("lists only the searches of the given person", () => {
@@ -43,22 +49,46 @@ describe("ownRecentSearches", () => {
 
 describe("searchAgainQuery", () => {
   it("returns only the trip values of the search", () => {
-    const search = makeSearch({ date: "2026-12-01", cabin: "business", passengers: 2 });
+    const search = makeSearch({ legs: [outboundOn("2026-12-01")], passengers: 2 });
 
     expect(searchAgainQuery(search, TODAY)).toEqual({
-      origin: "EWR",
-      destination: "LHR",
-      date: "2026-12-01",
-      cabin: "business",
+      tripType: "one_way",
+      legs: [{ origin: "EWR", destination: "LHR", date: "2026-12-01", cabin: "business" }],
       passengers: 2,
     });
   });
 
+  it("gives back every flight of a round trip", () => {
+    const legs: TripLeg[] = [
+      outboundOn("2026-12-01"),
+      { origin: "LHR", destination: "EWR", date: "2026-12-08", cabin: "premium_economy" },
+    ];
+    const search = makeSearch({ tripType: "round_trip", legs, passengers: 3 });
+
+    expect(searchAgainQuery(search, TODAY)).toEqual({
+      tripType: "round_trip",
+      legs,
+      passengers: 3,
+    });
+  });
+
   it("returns null once the flight date has passed", () => {
-    expect(searchAgainQuery(makeSearch({ date: "2026-11-12" }), TODAY)).toBeNull();
+    expect(searchAgainQuery(makeSearch({ legs: [outboundOn("2026-11-12")] }), TODAY)).toBeNull();
+  });
+
+  it("returns null when the first flight of a trip has passed, even if the return has not", () => {
+    const search = makeSearch({
+      tripType: "round_trip",
+      legs: [
+        outboundOn("2026-11-12"),
+        { origin: "LHR", destination: "EWR", date: "2026-11-20", cabin: "business" },
+      ],
+    });
+
+    expect(searchAgainQuery(search, TODAY)).toBeNull();
   });
 
   it("still allows a flight today", () => {
-    expect(searchAgainQuery(makeSearch({ date: TODAY }), TODAY)).not.toBeNull();
+    expect(searchAgainQuery(makeSearch({ legs: [outboundOn(TODAY)] }), TODAY)).not.toBeNull();
   });
 });

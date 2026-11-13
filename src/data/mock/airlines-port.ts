@@ -4,7 +4,7 @@
  */
 import type { AirlinesPort } from "../ports";
 import { recordAudit } from "./audit-log";
-import { onOff } from "./audit-wording";
+import { onOff } from "@/core/audit-wording";
 import { requireAirline } from "./lookups";
 import type { MockStore } from "./store";
 

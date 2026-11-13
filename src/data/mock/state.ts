@@ -20,7 +20,7 @@ import type {
  * changes in a way old saved data cannot follow. Saved data with another
  * version is thrown away and replaced by a fresh seed.
  */
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface MockState {
   schemaVersion: number;
