@@ -1,0 +1,199 @@
+"use client";
+
+/**
+ * React hooks for reading and changing data.
+ *
+ * Screens never call the data source directly: they use these hooks. Each
+ * read hook returns TanStack Query's result ({ data, isPending, error }), and
+ * each change hook returns a mutation ({ mutate, mutateAsync, isPending }).
+ * After a change, the lists that depend on it are reloaded automatically.
+ */
+
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import type { ExtensionState, Id, PriceRuleDraft, Role, SearchQuery, Settings } from "@/core/types";
+import { getDataSource } from "@/data";
+import type { InviteInput } from "@/data/ports";
+
+/** One cache key per list. A change names the lists it makes out of date. */
+export const queryKeys = {
+  airlines: ["airlines"],
+  rules: ["rules"],
+  searches: ["searches"],
+  options: ["options"],
+  settings: ["settings"],
+  team: ["team"],
+  audit: ["audit"],
+  extension: ["extension"],
+  dashboard: ["dashboard"],
+} as const;
+
+type ListName = keyof typeof queryKeys;
+
+function reload(client: QueryClient, lists: readonly ListName[]): Promise<unknown> {
+  return Promise.all(lists.map((name) => client.invalidateQueries({ queryKey: queryKeys[name] })));
+}
+
+// ---------------------------------------------------------------------------
+// Reading
+// ---------------------------------------------------------------------------
+
+export function useAirlines() {
+  return useQuery({ queryKey: queryKeys.airlines, queryFn: () => getDataSource().airlines.list() });
+}
+
+/** Every version of every pricing rule, history included. */
+export function usePriceRules() {
+  return useQuery({ queryKey: queryKeys.rules, queryFn: () => getDataSource().rules.list() });
+}
+
+export function useSearches() {
+  return useQuery({ queryKey: queryKeys.searches, queryFn: () => getDataSource().searches.list() });
+}
+
+export function useSettings() {
+  return useQuery({ queryKey: queryKeys.settings, queryFn: () => getDataSource().settings.get() });
+}
+
+export function useTeam() {
+  return useQuery({ queryKey: queryKeys.team, queryFn: () => getDataSource().team.list() });
+}
+
+export function useAuditLog() {
+  return useQuery({ queryKey: queryKeys.audit, queryFn: () => getDataSource().audit.list() });
+}
+
+export function useExtensionStatus() {
+  return useQuery({
+    queryKey: queryKeys.extension,
+    queryFn: () => getDataSource().extension.getStatus(),
+  });
+}
+
+export function useDashboardStats() {
+  return useQuery({
+    queryKey: queryKeys.dashboard,
+    queryFn: () => getDataSource().dashboard.getStats(),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Changing
+// ---------------------------------------------------------------------------
+
+export function useSetAirlineEnabled() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { airlineId: Id; enabled: boolean }) =>
+      getDataSource().airlines.setEnabled(input.airlineId, input.enabled),
+    onSuccess: () => reload(client, ["airlines", "audit"]),
+  });
+}
+
+export function useCreateRule() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (draft: PriceRuleDraft) => getDataSource().rules.create(draft),
+    onSuccess: () => reload(client, ["rules", "audit"]),
+  });
+}
+
+export function useReviseRule() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { lineageId: Id; draft: PriceRuleDraft }) =>
+      getDataSource().rules.revise(input.lineageId, input.draft),
+    onSuccess: () => reload(client, ["rules", "audit"]),
+  });
+}
+
+export function useRemoveRule() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (lineageId: Id) => getDataSource().rules.remove(lineageId),
+    onSuccess: () => reload(client, ["rules", "audit"]),
+  });
+}
+
+export function useUndoRuleChange() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (lineageId: Id) => getDataSource().rules.undo(lineageId),
+    onSuccess: () => reload(client, ["rules", "audit"]),
+  });
+}
+
+/** Records that the signed-in user opened an airline's award search. */
+export function useCreateSearch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SearchQuery & { airlineId: Id }) => getDataSource().searches.create(input),
+    onSuccess: () => reload(client, ["searches", "dashboard"]),
+  });
+}
+
+export function useUpdateSettings() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Partial<Settings>) => getDataSource().settings.update(changes),
+    onSuccess: () => reload(client, ["settings", "extension", "audit"]),
+  });
+}
+
+export function useInviteUser() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: InviteInput) => getDataSource().team.invite(input),
+    onSuccess: () => reload(client, ["team", "audit"]),
+  });
+}
+
+export function useSetUserRole() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { userId: Id; role: Role }) =>
+      getDataSource().team.setRole(input.userId, input.role),
+    onSuccess: () => reload(client, ["team", "audit"]),
+  });
+}
+
+export function useRemoveUser() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: Id) => getDataSource().team.remove(userId),
+    onSuccess: () => reload(client, ["team", "audit"]),
+  });
+}
+
+export function useResetPassword() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: Id) => getDataSource().team.resetPassword(userId),
+    onSuccess: () => reload(client, ["audit"]),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Demo only
+// ---------------------------------------------------------------------------
+
+function demoPort() {
+  const demo = getDataSource().demo;
+  if (demo === undefined) throw new Error("Demo controls only exist on the demo data source.");
+  return demo;
+}
+
+export function useDemoReset() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => demoPort().reset(),
+    onSuccess: () => client.invalidateQueries(),
+  });
+}
+
+export function useDemoSetExtensionState() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (state: ExtensionState) => demoPort().setExtensionState(state),
+    onSuccess: () => reload(client, ["extension"]),
+  });
+}
