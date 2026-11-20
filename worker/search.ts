@@ -57,10 +57,11 @@ function failure(
   };
 }
 
-/** Keeps a pause between two searches of the same account. */
+/** Keeps a randomized pause between two searches of the same account. */
 async function waitForTurn(account: AwardAccount): Promise<void> {
   if (!account.lastSearchAt) return;
-  const wait = Date.parse(account.lastSearchAt) + WORKER_CONFIG.gapMs - Date.now();
+  const jitter = WORKER_CONFIG.jitterMs > 0 ? Math.random() * WORKER_CONFIG.jitterMs : 0;
+  const wait = Date.parse(account.lastSearchAt) + WORKER_CONFIG.gapMs + jitter - Date.now();
   if (wait > 0) await sleep(wait);
 }
 

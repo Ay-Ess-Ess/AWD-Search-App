@@ -47,6 +47,7 @@ export const WORKER_CONFIG = {
   dataDir: join(ROOT, ".worker-data"),
   dailyLimit: wholeNumber("UNITED_WORKER_DAILY_LIMIT", 60),
   gapMs: wholeNumber("UNITED_WORKER_GAP_SECONDS", 20) * 1000,
+  jitterMs: wholeNumber("UNITED_WORKER_JITTER_SECONDS", 8) * 1000,
   capture: process.env.UNITED_WORKER_CAPTURE === "1",
   /** An account's window closes after this long without searches. */
   idleMs: wholeNumber("UNITED_WORKER_IDLE_MINUTES", 120) * 60_000,
