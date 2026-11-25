@@ -1,10 +1,8 @@
-import type { AwardSearchResult, LiveSearchStatus } from "@/core/award-search";
+import type { AwardAccount, AwardSearchResult, LiveSearchStatus } from "@/core/award-search";
 import type {
   Airline,
   AuditEntry,
   DashboardStats,
-  ExtensionState,
-  ExtensionStatus,
   Id,
   LegQuery,
   PriceRule,
@@ -41,7 +39,6 @@ export interface DataSource {
   settings: SettingsPort;
   team: TeamPort;
   audit: AuditPort;
-  extension: ExtensionPort;
   dashboard: DashboardPort;
   liveSearch: LiveSearchPort;
   /** Only the demo data source has this. */
@@ -135,10 +132,6 @@ export interface AuditPort {
   list(): Promise<AuditEntry[]>;
 }
 
-export interface ExtensionPort {
-  getStatus(): Promise<ExtensionStatus>;
-}
-
 export interface DashboardPort {
   getStats(): Promise<DashboardStats>;
 }
@@ -157,29 +150,51 @@ export interface LiveSearchPort {
   searchLeg(airlineId: Id, leg: LegQuery): Promise<AwardSearchResult>;
   /** The accounts and the worker's state. Needs "accounts.manage". */
   getStatus(): Promise<LiveSearchStatus>;
-  /** Adds an account by name; a person then signs in to it. No password is ever asked for. */
-  addAccount(label: string): Promise<void>;
+  /**
+   * Adds an account by name, for the airline with `airlineCode`, and returns it
+   * (with its new id), so the caller can save a sign-in for it and start signing
+   * in right away.
+   */
+  addAccount(label: string, airlineCode: string): Promise<AwardAccount>;
   /** Removes the account and its browser profile (the airline session). */
   removeAccount(accountId: Id): Promise<void>;
-  /** Opens the account's window on the worker computer for a person to sign in by hand. */
+  /**
+   * Starts signing the account in: its window opens on the worker computer and
+   * the worker types the saved sign-in (or a person signs in by hand when none
+   * is saved). The account's state then moves on by itself — watch it with
+   * `getStatus`. When it reaches "awaiting_code", send the code with
+   * `submitSignInCode`.
+   */
   openSignIn(accountId: Id): Promise<void>;
+  /**
+   * Hands the worker the one-time code United asked for during a sign-in (the
+   * account is in the "awaiting_code" state). Rejects with "conflict" when the
+   * account is no longer waiting for a code.
+   */
+  submitSignInCode(accountId: Id, code: string): Promise<void>;
   /** Closes the account's window now; it stays signed in for the next search. */
   closeWindow(accountId: Id): Promise<void>;
   /** An admin checked a banned account; it needs a new sign-in before it searches again. */
   clearBan(accountId: Id): Promise<void>;
+  /**
+   * Saves (or replaces) the United email and password the worker signs in with,
+   * so it signs in by itself. The password is encrypted on the server and never
+   * read back to the browser. Needs "accounts.manage".
+   */
+  setCredentials(accountId: Id, email: string, password: string): Promise<void>;
+  /** Forgets the saved sign-in; the account then needs a hand sign-in again. */
+  clearCredentials(accountId: Id): Promise<void>;
 }
 
 /** Controls that exist only to explore the product with demo data. */
 export interface DemoPort {
   /** Throws away every change and loads the starting demo data again. */
   reset(): Promise<void>;
-  /** Pretends the extension is in the given state. */
-  setExtensionState(state: ExtensionState): Promise<void>;
   /**
    * There is no sign-in page for now: when nobody is signed in, the demo
    * signs in its first active owner. Returns null when the team has none.
    */
   startSession(): Promise<Session | null>;
-  /** Pretends the extension read a results page for this search and saved its options. */
+  /** Pretends a results page was read for this search and saved its options to the board. */
   simulateCapture(searchId: Id): Promise<{ saved: number }>;
 }

@@ -355,24 +355,29 @@ test.describe("admin", () => {
     ).toBeVisible();
   });
 
-  test("United accounts: an admin adds an account by name and signs in to it", async ({ page }) => {
+  test("United accounts: an admin adds an account with its sign-in and it signs in", async ({
+    page,
+  }) => {
     await openAs(page, ACCOUNTS.admin);
     await page.goto("/manage/accounts");
     const list = page.getByRole("list", { name: t.adminAccounts.list });
     await expect(list.getByText("Demo account 1")).toBeVisible();
 
-    // No password is asked for: only a name.
-    const form = page.getByRole("form", { name: t.adminAccounts.form.title });
-    await expect(form.locator('input[type="password"]')).toHaveCount(0);
-    await form.getByLabel(t.adminAccounts.form.label).fill("Test account 3");
-    await form.getByRole("button", { name: t.adminAccounts.form.add }).click();
+    // The "Add an account" pop-up asks for the name and the United sign-in.
+    await page.getByRole("button", { name: t.adminAccounts.form.add }).click();
+    const dialog = page.getByRole("dialog", { name: t.adminAccounts.addDialog.title });
+    await dialog.getByLabel(t.adminAccounts.addDialog.nameLabel).fill("Test account 3");
+    await dialog.getByLabel(t.adminAccounts.addDialog.emailLabel).fill("three@example.com");
+    await dialog.getByLabel(t.adminAccounts.addDialog.passwordLabel).fill("secret-pw");
+    await dialog.getByRole("button", { name: t.adminAccounts.addDialog.submit }).click();
+
+    // The demo signs in at once, so the pop-up turns green.
+    await expect(
+      dialog.getByText(fill(t.adminAccounts.addDialog.ready, { label: "Test account 3" })),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: t.adminAccounts.addDialog.done }).click();
 
     const row = list.getByRole("listitem").filter({ hasText: "Test account 3" });
-    await expect(row).toContainText(t.adminAccounts.states.needs_sign_in);
-    // The demo has no window to open: "Sign in" signs in at once.
-    await row
-      .getByRole("button", { name: fill(t.adminAccounts.signInFor, { label: "Test account 3" }) })
-      .click();
     await expect(row).toContainText(t.adminAccounts.states.ready);
   });
 });

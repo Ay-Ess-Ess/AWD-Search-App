@@ -10,6 +10,7 @@ export const pricing = {
   taxesOtherCurrency: "Taxes are in another currency and were not added.",
   match: {
     default: "All awards",
+    promo: "Promo awards",
     cabin: "{cabin} cabin",
     label: "Label contains {labels}",
   },

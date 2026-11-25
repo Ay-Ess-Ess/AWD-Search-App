@@ -9,9 +9,12 @@ import type {
   BanReason,
   MachineBlock,
 } from "../src/core/award-search";
-import { canSearchWith } from "../src/core/award-search";
+import { canSearchWith, hasLiveSearch } from "../src/core/award-search";
 import { WORKER_CONFIG } from "./config";
 import { changeState, profileDir, readState, type StoredAccount } from "./store";
+
+/** The airline an account is for when none was saved (accounts predate the choice). */
+export const DEFAULT_AIRLINE_CODE = "united";
 
 /** When each open window closes if no search uses it (set by sessions.ts). */
 const windowCloseTimes = new Map<string, number>();
@@ -35,6 +38,8 @@ export function toPublicAccount(account: StoredAccount): AwardAccount {
   const closesAt = windowCloseTimes.get(account.id);
   return {
     ...rest,
+    // Accounts saved before airlines were chosen are United accounts.
+    airlineCode: account.airlineCode ?? DEFAULT_AIRLINE_CODE,
     searchesToday: countedDay === today() ? countOnDay : 0,
     windowClosesAt: closesAt === undefined ? null : new Date(closesAt).toISOString(),
   };
@@ -49,10 +54,11 @@ export function findAccount(id: string): AwardAccount | null {
   return account ? toPublicAccount(account) : null;
 }
 
-export async function addAccount(label: string): Promise<AwardAccount> {
+export async function addAccount(label: string, airlineCode: string): Promise<AwardAccount> {
   const account: StoredAccount = {
     id: crypto.randomUUID(),
     label,
+    airlineCode,
     state: "needs_sign_in",
     signInMessage: null,
     bannedReason: null,
@@ -127,19 +133,22 @@ export function countSearch(id: string): Promise<void> {
   });
 }
 
-/** A sign-in window does not survive a restart of the worker. */
+/** A sign-in in progress (or waiting for a code) does not survive a restart of the worker. */
 export function resetInterruptedSignIns(): Promise<void> {
   return changeState((draft) => {
     for (const account of draft.accounts) {
-      if (account.state === "signing_in") account.state = "needs_sign_in";
+      if (account.state === "signing_in" || account.state === "awaiting_code") {
+        account.state = "needs_sign_in";
+      }
     }
   });
 }
 
 /** The usable account that searched longest ago, or null when there is none. */
 export function pickAccount(): AwardAccount | null {
-  const usable = listAccounts().filter((account) =>
-    canSearchWith(account, WORKER_CONFIG.dailyLimit),
+  const usable = listAccounts().filter(
+    (account) =>
+      hasLiveSearch(account.airlineCode) && canSearchWith(account, WORKER_CONFIG.dailyLimit),
   );
   usable.sort((a, b) => (a.lastSearchAt ?? "").localeCompare(b.lastSearchAt ?? ""));
   return usable[0] ?? null;

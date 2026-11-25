@@ -6,33 +6,23 @@ import { Dropdown } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Popover } from "@/components/ui/popover";
 import { useToast } from "@/components/ui/toast";
-import type { ExtensionState } from "@/core/types";
-import { useDemoReset, useDemoSetExtensionState, useExtensionStatus } from "@/data/hooks";
+import { useDemoReset } from "@/data/hooks";
 import { DEMO_ACCOUNTS, DEMO_PASSWORD } from "@/data/mock";
 import { useAuth, useCurrentUser } from "@/features/auth/auth-provider";
 import { useT } from "@/i18n";
 import { errorMessage } from "@/lib/error-message";
 
-const EXTENSION_STATES: readonly ExtensionState[] = [
-  "ready",
-  "signed_out",
-  "outdated",
-  "not_installed",
-];
-
 /**
  * Shown only while the site runs on demo data. The pill names the person the
  * site is showing (there is no sign-in page yet); its panel switches to
- * another person, pretends the extension is in another state, and starts
- * over. None of this exists once the real backend is connected.
+ * another person and starts over. None of this exists once the real backend
+ * is connected.
  */
 export function DemoControls() {
   const t = useT();
   const toast = useToast();
   const user = useCurrentUser();
   const { signIn } = useAuth();
-  const extension = useExtensionStatus();
-  const setExtensionState = useDemoSetExtensionState();
   const reset = useDemoReset();
 
   function reportError(error: unknown) {
@@ -41,11 +31,6 @@ export function DemoControls() {
 
   function viewAs(email: string) {
     signIn(email, DEMO_PASSWORD).catch(reportError);
-  }
-
-  function chooseExtensionState(value: string) {
-    const state = EXTENSION_STATES.find((option) => option === value);
-    if (state) setExtensionState.mutate(state, { onError: reportError });
   }
 
   function resetDemo() {
@@ -93,21 +78,6 @@ export function DemoControls() {
                 value: account.email,
                 label: account.name,
                 description: t.common.roles[account.role],
-              }))}
-            />
-          )}
-        </Field>
-
-        <Field label={t.common.demo.extension}>
-          {(control) => (
-            <Dropdown
-              {...control}
-              value={extension.data?.state ?? "ready"}
-              onValueChange={chooseExtensionState}
-              disabled={extension.isPending}
-              options={EXTENSION_STATES.map((state) => ({
-                value: state,
-                label: t.common.demo.extensionStates[state],
               }))}
             />
           )}

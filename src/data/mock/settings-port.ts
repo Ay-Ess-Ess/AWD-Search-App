@@ -1,7 +1,7 @@
 /**
  * Workspace settings. They fall into two groups with different permissions:
- * results settings (saving and retention) and content settings (the texts and
- * the extension fields).
+ * results settings (saving and retention) and content settings (the notice
+ * and disclaimer texts).
  */
 import { AppError } from "@/core/errors";
 import { SETTING_PERMISSIONS } from "@/core/setting-permissions";

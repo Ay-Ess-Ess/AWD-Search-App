@@ -44,6 +44,7 @@ export function RuleTargetFields({
 
   const matchTypeLabels: Record<RuleMatchType, string> = {
     default: texts.appliesToDefault,
+    promo: texts.appliesToPromo,
     cabin: texts.appliesToCabin,
     label: texts.appliesToLabel,
   };
@@ -96,6 +97,10 @@ export function RuleTargetFields({
             }))}
           />
         )}
+
+        {values.matchType === "promo" ? (
+          <p className="mt-1 text-sm text-fg-muted">{texts.promoHint}</p>
+        ) : null}
 
         {values.matchType === "cabin" ? (
           <ChipGroup

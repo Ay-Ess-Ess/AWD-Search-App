@@ -86,7 +86,7 @@ function toColumns(rule: PriceRule) {
   return {
     lineage_id: rule.lineageId,
     airline_id: rule.airlineId,
-    match: JSON.stringify(rule.match),
+    match: rule.match,
     rate_per_mile: rule.ratePerMile,
     add_taxes: rule.addTaxes,
     rounding: rule.rounding,
@@ -118,7 +118,7 @@ async function saveChanges(
           id, lineage_id, airline_id, match, rate_per_mile, add_taxes, rounding, currency,
           effective_from, superseded_at, created_by, created_at
         ) values (
-          ${rule.id}, ${columns.lineage_id}, ${columns.airline_id}, ${columns.match}::jsonb,
+          ${rule.id}, ${columns.lineage_id}, ${columns.airline_id}, ${sql.json(columns.match as unknown as Parameters<typeof sql.json>[0])},
           ${columns.rate_per_mile}, ${columns.add_taxes}, ${columns.rounding}, ${columns.currency},
           ${columns.effective_from}, ${columns.superseded_at}, ${columns.created_by},
           ${columns.created_at}
@@ -127,7 +127,7 @@ async function saveChanges(
     } else {
       await sql`
         update public.price_rules set
-          match = ${columns.match}::jsonb,
+          match = ${sql.json(columns.match as unknown as Parameters<typeof sql.json>[0])},
           rate_per_mile = ${columns.rate_per_mile},
           add_taxes = ${columns.add_taxes},
           rounding = ${columns.rounding},

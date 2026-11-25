@@ -11,15 +11,7 @@
 
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { LiveSearchStatus } from "@/core/award-search";
-import type {
-  ExtensionState,
-  Id,
-  LegQuery,
-  PriceRuleDraft,
-  Role,
-  SearchQuery,
-  Settings,
-} from "@/core/types";
+import type { Id, LegQuery, PriceRuleDraft, Role, SearchQuery, Settings } from "@/core/types";
 import { getDataSource } from "@/data";
 import type { InviteInput } from "@/data/ports";
 
@@ -32,7 +24,6 @@ export const queryKeys = {
   settings: ["settings"],
   team: ["team"],
   audit: ["audit"],
-  extension: ["extension"],
   dashboard: ["dashboard"],
   liveSearch: ["live-search"],
 } as const;
@@ -70,13 +61,6 @@ export function useTeam() {
 
 export function useAuditLog() {
   return useQuery({ queryKey: queryKeys.audit, queryFn: () => getDataSource().audit.list() });
-}
-
-export function useExtensionStatus() {
-  return useQuery({
-    queryKey: queryKeys.extension,
-    queryFn: () => getDataSource().extension.getStatus(),
-  });
 }
 
 export function useDashboardStats() {
@@ -145,7 +129,7 @@ export function useUpdateSettings() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (changes: Partial<Settings>) => getDataSource().settings.update(changes),
-    onSuccess: () => reload(client, ["settings", "extension", "audit"]),
+    onSuccess: () => reload(client, ["settings", "audit"]),
   });
 }
 
@@ -200,7 +184,9 @@ const ACCOUNTS_REFRESH_MS = 15_000;
 function isSigningIn(status: LiveSearchStatus | undefined): boolean {
   return (
     status?.online === true &&
-    status.worker.accounts.some((account) => account.state === "signing_in")
+    status.worker.accounts.some(
+      (account) => account.state === "signing_in" || account.state === "awaiting_code",
+    )
   );
 }
 
@@ -228,7 +214,8 @@ export function useSearchFlight() {
 export function useAddAwardAccount() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (label: string) => getDataSource().liveSearch.addAccount(label),
+    mutationFn: (input: { label: string; airlineCode: string }) =>
+      getDataSource().liveSearch.addAccount(input.label, input.airlineCode),
     onSuccess: () => reload(client, ["liveSearch"]),
   });
 }
@@ -241,11 +228,21 @@ export function useRemoveAwardAccount() {
   });
 }
 
-/** Opens the account's window on the worker computer for a person to sign in. */
+/** Starts signing the account in (the worker types the saved sign-in, or a person does). */
 export function useOpenAccountSignIn() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (accountId: Id) => getDataSource().liveSearch.openSignIn(accountId),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
+/** Hands the worker the one-time code United asked for during a sign-in. */
+export function useSubmitSignInCode() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { accountId: Id; code: string }) =>
+      getDataSource().liveSearch.submitSignInCode(input.accountId, input.code),
     onSuccess: () => reload(client, ["liveSearch"]),
   });
 }
@@ -266,6 +263,25 @@ export function useClearAccountBan() {
   });
 }
 
+/** Saves the United email and password the worker signs the account in with. */
+export function useSetAccountCredentials() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { accountId: Id; email: string; password: string }) =>
+      getDataSource().liveSearch.setCredentials(input.accountId, input.email, input.password),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
+/** Forgets the saved sign-in for an account. */
+export function useClearAccountCredentials() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (accountId: Id) => getDataSource().liveSearch.clearCredentials(accountId),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Demo only
 // ---------------------------------------------------------------------------
@@ -281,13 +297,5 @@ export function useDemoReset() {
   return useMutation({
     mutationFn: () => demoPort().reset(),
     onSuccess: () => client.invalidateQueries(),
-  });
-}
-
-export function useDemoSetExtensionState() {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (state: ExtensionState) => demoPort().setExtensionState(state),
-    onSuccess: () => reload(client, ["extension"]),
   });
 }

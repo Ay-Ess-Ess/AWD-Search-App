@@ -80,7 +80,7 @@ function isSavedSession(value: unknown): boolean {
 function parseState(text: string): MockState | null {
   const parsed = parseJson(text);
   if (!isRecord(parsed) || parsed.schemaVersion !== SCHEMA_VERSION) return null;
-  if (!isRecord(parsed.settings) || !isRecord(parsed.extension)) return null;
+  if (!isRecord(parsed.settings)) return null;
   if (!isSavedSession(parsed.session)) return null;
   if (!LIST_FIELDS.every((field) => Array.isArray(parsed[field]))) return null;
   // The version matches and the outline is right, so this is data we saved ourselves.

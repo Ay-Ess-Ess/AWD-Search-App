@@ -4,9 +4,14 @@
  * it only changes the search there (opening the results address of the new
  * flight), and the window stays open for the next one.
  *
+ * When no account is signed in but one has a saved sign-in, the worker signs it
+ * in by itself first (typing the saved email and password), so nobody has to
+ * press "Sign in" before a search — see autoSignInForSearch in ./sign-in.
+ *
  * What United does to the account is recorded:
- *  - signs it out         → "needs sign-in": a person signs in again by hand; the search
- *                           moves on to the next signed-in account once
+ *  - signs it out         → "needs sign-in": the worker signs it in again by itself when a
+ *                           saved sign-in allows it, and the search moves on to the next
+ *                           signed-in account once
  *  - bans it              → red; never used again until an admin clears it; the others keep searching
  *  - refuses the computer → recorded for the admin panel; searches keep trying, and the
  *                           record clears as soon as a search gets through
@@ -23,6 +28,7 @@ import {
 } from "./accounts";
 import { WORKER_CONFIG } from "./config";
 import { keepOpen, tabFor } from "./sessions";
+import { autoSignInForSearch, maybeAutoSignIn, signInAgainForSearch } from "./sign-in";
 import { searchOnResultsPage, sleep, type PageVerdict } from "./united/page-verdict";
 import { readFlights } from "./united/read-flights";
 
@@ -109,11 +115,21 @@ async function searchOnce(leg: LegQuery, retriesLeft: number): Promise<AwardSear
         searchedAt: new Date().toISOString(),
       };
     }
-    case "signed_out":
+    case "signed_out": {
       await setState(account.id, "needs_sign_in", "United signed the account out.");
-      // Another signed-in account may still search this flight.
-      if (retriesLeft > 0) return searchOnce(leg, retriesLeft - 1);
+      if (retriesLeft > 0) {
+        // Another account may already be signed in — try it right away.
+        // Otherwise sign this one back in (United drops the session on its own)
+        // and search again with the fresh session, so a stale sign-out does not
+        // cost the search its result.
+        if (pickAccount() || (await signInAgainForSearch(account.id))) {
+          return searchOnce(leg, retriesLeft - 1);
+        }
+      }
+      // Could not search again now: recover in the background for the next search.
+      void maybeAutoSignIn(account.id);
       return failure("signed_out", account, null);
+    }
     case "banned":
       await markBanned(account.id, verdict.reason, verdict.message || null);
       return failure("banned", account, verdict.message || null);
@@ -125,6 +141,13 @@ async function searchOnce(leg: LegQuery, retriesLeft: number): Promise<AwardSear
   }
 }
 
+async function runSearch(leg: LegQuery): Promise<AwardSearchResult> {
+  // Nobody signed in? Sign in an account with a saved sign-in first, by itself,
+  // so a search does not need a person to press "Sign in" beforehand.
+  if (!pickAccount()) await autoSignInForSearch();
+  return searchOnce(leg, SIGN_OUT_RETRIES);
+}
+
 export function searchLeg(leg: LegQuery): Promise<AwardSearchResult> {
-  return enqueue(() => searchOnce(leg, SIGN_OUT_RETRIES));
+  return enqueue(() => runSearch(leg));
 }

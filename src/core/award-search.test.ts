@@ -5,6 +5,7 @@ function account(overrides: Partial<AwardAccount>): AwardAccount {
   return {
     id: "a",
     label: "Test account",
+    airlineCode: "united",
     state: "ready",
     signInMessage: null,
     bannedReason: null,

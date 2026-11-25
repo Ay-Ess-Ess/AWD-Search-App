@@ -73,11 +73,12 @@ export const searchesApi: RpcArea<SearchesPort> = {
       if (!airline.enabled) throw new AppError("forbidden");
       const trip = validTrip(input, call.now);
 
-      const [row] = await db()<SearchRow[]>`
+      const sql = db();
+      const [row] = await sql<SearchRow[]>`
         insert into public.searches (user_id, airline_id, trip_type, legs, passengers, created_at)
         values (
           ${call.user.id}, ${airline.id}, ${trip.tripType},
-          ${JSON.stringify(trip.legs)}::jsonb, ${trip.passengers}, ${call.now}
+          ${sql.json(trip.legs as unknown as Parameters<typeof sql.json>[0])}, ${trip.passengers}, ${call.now}
         )
         returning *
       `;

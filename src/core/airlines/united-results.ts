@@ -1,4 +1,11 @@
-import type { AirportCode, AwardOption, Cabin, CurrencyCode, LocalDateTime } from "../types";
+import type {
+  AirportCode,
+  AwardOption,
+  Cabin,
+  CurrencyCode,
+  FlightSegment,
+  LocalDateTime,
+} from "../types";
 
 /**
  * United: how to read its award results. United's results page gets its
@@ -93,6 +100,9 @@ export function isUnitedFlightAnswer(payload: unknown): boolean {
   return (tripsOf(payload) ?? []).some((trip) => Array.isArray(trip.Flights));
 }
 
+/** A segment before its award booking class is known (that comes from the fare). */
+type RouteSegment = Omit<FlightSegment, "bookingClass">;
+
 type Route = Pick<
   AwardOption,
   | "origin"
@@ -103,12 +113,21 @@ type Route = Pick<
   | "stopAirports"
   | "flightNumbers"
   | "operatingAirlines"
->;
+> & { segments: RouteSegment[] };
+
+/** The aircraft code and description United hangs off a segment, when present. */
+function equipmentOf(segment: Fields): { equipment: string | null; equipmentName: string | null } {
+  const disc = isFields(segment.EquipmentDisclosures) ? segment.EquipmentDisclosures : {};
+  return {
+    equipment: text(disc.EquipmentType) ?? text(segment.Equipment),
+    equipmentName: text(disc.EquipmentDescription),
+  };
+}
 
 function readRoute(flight: Fields): Route | null {
-  const segments = [flight, ...fieldsList(flight.Connections)];
-  const first = segments[0];
-  const last = segments[segments.length - 1];
+  const rawSegments = [flight, ...fieldsList(flight.Connections)];
+  const first = rawSegments[0];
+  const last = rawSegments[rawSegments.length - 1];
   const origin = text(first.Origin);
   const destination = text(last.Destination);
   const departsAt = unitedLocalTime(first.DepartDateTime);
@@ -117,7 +136,8 @@ function readRoute(flight: Fields): Route | null {
 
   const flightNumbers: string[] = [];
   const operatingAirlines: string[] = [];
-  for (const segment of segments) {
+  const segments: RouteSegment[] = [];
+  for (const segment of rawSegments) {
     const carrier = text(segment.MarketingCarrier) ?? "UA";
     const number = text(segment.FlightNumber);
     if (number) flightNumbers.push(`${carrier} ${number}`);
@@ -128,8 +148,25 @@ function readRoute(flight: Fields): Route | null {
       text(segment.MarketingCarrierDescription) ??
       carrier;
     if (!operatingAirlines.includes(operator)) operatingAirlines.push(operator);
+
+    const segOrigin = text(segment.Origin);
+    const segDestination = text(segment.Destination);
+    const segDeparts = unitedLocalTime(segment.DepartDateTime);
+    const segArrives = unitedLocalTime(segment.DestinationDateTime ?? segment.ArrivalDateTime);
+    if (segOrigin && segDestination && segDeparts && segArrives) {
+      segments.push({
+        carrier,
+        flightNumber: number ?? "",
+        origin: segOrigin,
+        destination: segDestination,
+        departsAt: segDeparts,
+        arrivesAt: segArrives,
+        travelMinutes: amount(segment.TravelMinutes),
+        ...equipmentOf(segment),
+      });
+    }
   }
-  const stopAirports: AirportCode[] = segments
+  const stopAirports: AirportCode[] = rawSegments
     .slice(0, -1)
     .map((segment) => text(segment.Destination))
     .filter((code): code is string => code !== null);
@@ -139,10 +176,11 @@ function readRoute(flight: Fields): Route | null {
     destination,
     departsAt,
     arrivesAt,
-    stops: segments.length - 1,
+    stops: rawSegments.length - 1,
     stopAirports,
     flightNumbers,
     operatingAirlines,
+    segments,
   };
 }
 
@@ -180,8 +218,32 @@ function isTaxPrice(price: Fields): boolean {
 
 type Fare = Pick<
   AwardOption,
-  "cabin" | "awardLabel" | "miles" | "taxes" | "taxesCurrency" | "seatsLeft"
->;
+  | "cabin"
+  | "awardLabel"
+  | "miles"
+  | "taxes"
+  | "taxesCurrency"
+  | "seatsLeft"
+  | "memberMiles"
+  | "promoSavingsPercent"
+> & { bookingClass: string | null };
+
+/**
+ * The lower "members pay" miles United shows for a promo, read from the
+ * strike-through pricing United nests under the product. Returned only when it
+ * is a real discount (below the standard miles); a member price equal to or
+ * above the standard one is no promo and is ignored.
+ */
+function readPromo(
+  product: Fields,
+  miles: number,
+): Pick<Fare, "memberMiles" | "promoSavingsPercent"> {
+  const context = isFields(product.Context) ? product.Context : null;
+  const strike = context && isFields(context.StrikeThroughPricing) ? context.StrikeThroughPricing : null;
+  const member = amount(strike?.MemberPricing);
+  if (member === null || !Number.isInteger(member) || member <= 0 || member >= miles) return {};
+  return { memberMiles: member, promoSavingsPercent: Math.round(((miles - member) / miles) * 100) };
+}
 
 function readFare(product: Fields): Fare | null {
   const prices = fieldsList(product.Prices);
@@ -201,6 +263,8 @@ function readFare(product: Fields): Fare | null {
     taxes,
     taxesCurrency: currency && /^[A-Z]{3}$/.test(currency) ? currency : SITE_CURRENCY,
     seatsLeft: seats !== null && Number.isInteger(seats) && seats > 0 ? seats : null,
+    bookingClass: text(product.BookingCode),
+    ...readPromo(product, miles),
   };
 }
 
@@ -246,7 +310,13 @@ export function readUnitedAnswers(payloads: readonly unknown[]): UnitedReading {
             reading.firstUnread ??= product;
             continue;
           }
-          const option: AwardOption = { ...route, ...fare };
+          const { segments: routeSegments, ...routeFields } = route;
+          const { bookingClass, ...fareFields } = fare;
+          const option: AwardOption = {
+            ...routeFields,
+            ...fareFields,
+            segments: routeSegments.map((segment) => ({ ...segment, bookingClass })),
+          };
           const key = optionKey(option);
           if (seen.has(key)) continue;
           seen.add(key);

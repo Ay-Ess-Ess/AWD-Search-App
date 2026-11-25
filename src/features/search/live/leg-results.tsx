@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ChipGroup } from "@/components/ui/chip-group";
 import { CABINS } from "@/core/types";
 import { formatDayLabel, formatMoney, formatRelativeTime } from "@/core/format";
-import { priceOption } from "@/core/pricing";
+import { priceAwardQuotes } from "@/core/pricing";
 import { usePriceRules } from "@/data/hooks";
 import { fill, plural, useT } from "@/i18n";
 import { cn } from "@/lib/cn";
@@ -275,20 +275,16 @@ export function LegResults({
     );
   }
 
-  const priced: PricedOption[] = result.options.map((option) => ({
-    option,
-    price: priceOption(
-      {
-        miles: option.miles,
-        taxes: option.taxes,
-        taxesCurrency: option.taxesCurrency,
-        passengers: leg.passengers,
-      },
-      { airlineId, cabin: option.cabin, awardLabel: option.awardLabel },
-      rules.data ?? [],
-      now,
-    ),
-  }));
+  const priced: PricedOption[] = result.options.map((option) => {
+    const quotes = priceAwardQuotes(option, airlineId, leg.passengers, rules.data ?? [], now);
+    return {
+      option,
+      price: quotes.best.price,
+      miles: quotes.best.miles,
+      isPromo: quotes.best.isPromo,
+      alt: quotes.other,
+    };
+  });
 
   // A new answer starts with fresh filters.
   return (

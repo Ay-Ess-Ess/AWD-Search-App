@@ -8,6 +8,10 @@
  *   UNITED_WORKER_GAP_SECONDS   least time between two searches of one account (default 20)
  *   UNITED_WORKER_IDLE_MINUTES  an account's window closes after this long without searches (default 120)
  *   UNITED_WORKER_CAPTURE       "1" saves United's raw answers under .worker-data/captures
+ *
+ * Optional auto sign-in (so you do not type an account's email and password
+ * every time): put them in .worker-data/credentials.json, keyed by the account
+ * label. See ./credentials.ts and .worker-data/credentials.example.json.
  */
 import { existsSync } from "node:fs";
 import { join } from "node:path";

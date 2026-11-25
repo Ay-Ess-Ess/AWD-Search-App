@@ -7,7 +7,7 @@
  *
  * No React in here, so every rule can be unit tested.
  */
-import { airportLabel, findAirport, type Airport } from "@/core/airports";
+import { airportLabel, findAirport, metroAirport, type Airport } from "@/core/airports";
 import { addDays } from "@/core/format";
 import { LEG_COUNT_LIMITS } from "@/core/trips";
 import type { Cabin, IsoDate, Search, SearchQuery, TripType } from "@/core/types";
@@ -367,7 +367,8 @@ export function firstTripError(errors: TripFieldErrors, legCount: number): TripE
 // ---------------------------------------------------------------------------
 
 function airportChoiceForCode(code: string, airports: readonly Airport[]): AirportChoice {
-  const airport = findAirport(airports, code);
+  // A city code ("NYC") is an "all airports" choice, not a single airport.
+  const airport = findAirport(airports, code) ?? metroAirport(code);
   // An unknown code (or an airport list that has not loaded yet) is shown as
   // typed text, so the person sees it and can pick the airport from the list.
   if (airport === null) return { airport: null, text: code };

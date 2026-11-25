@@ -113,7 +113,7 @@ async function saverRuleOf(test: TestSetup) {
   const united = await unitedOf(test.source);
   const rule = selectRule(
     rules,
-    { airlineId: united.id, cabin: "business", awardLabel: "Saver Award" },
+    { airlineId: united.id, cabin: "business", awardLabel: "Saver Award", isPromo: false },
     test.now(),
   );
   if (rule === null) throw new Error("The Saver rule is missing from the seed.");
@@ -184,7 +184,6 @@ describe("signing in", () => {
     await expectCode(source.settings.get(), "unauthenticated");
     await expectCode(source.team.list(), "unauthenticated");
     await expectCode(source.audit.list(), "unauthenticated");
-    await expectCode(source.extension.getStatus(), "unauthenticated");
     await expectCode(source.dashboard.getStats(), "unauthenticated");
     await expectCode(source.auth.signOut(), "unauthenticated");
     await expectCode(demo.reset(), "unauthenticated");
@@ -263,7 +262,12 @@ describe("seed data", () => {
           taxesCurrency: option.taxesCurrency,
           passengers: 1,
         },
-        { airlineId: option.airlineId, cabin: option.cabin, awardLabel: option.awardLabel },
+        {
+          airlineId: option.airlineId,
+          cabin: option.cabin,
+          awardLabel: option.awardLabel,
+          isPromo: option.memberMiles !== undefined,
+        },
         rules,
         test.now(),
       );
@@ -301,6 +305,7 @@ describe("seed data", () => {
       "rule.updated",
       "rule.created",
       "rule.created",
+      "rule.created",
       "team.invited",
     ]);
     expect(audit[0]).toMatchObject({
@@ -308,8 +313,8 @@ describe("seed data", () => {
       oldValue: "0.017 per mile · taxes added · rounded to 0.01 · USD",
       newValue: "0.018 per mile · taxes added · rounded to 0.01 · USD",
     });
-    expect(audit[2].target).toBe("United · all awards");
-    expect(audit[3]).toMatchObject({ target: INVITED, oldValue: null, newValue: "member" });
+    expect(audit[3].target).toBe("United · all awards");
+    expect(audit[4]).toMatchObject({ target: INVITED, oldValue: null, newValue: "member" });
   });
 });
 
@@ -453,7 +458,12 @@ describe("pricing rules", () => {
       newValue: null,
     });
     // Saver awards now fall back to the default rule.
-    const subject = { airlineId: united.id, cabin: "business", awardLabel: "Saver Award" } as const;
+    const subject = {
+      airlineId: united.id,
+      cabin: "business",
+      awardLabel: "Saver Award",
+      isPromo: false,
+    } as const;
     expect(selectRule(await test.source.rules.list(), subject, test.now())?.ratePerMile).toBe(
       0.016,
     );
@@ -478,7 +488,6 @@ describe("settings", () => {
       saveOptions: false,
       retentionDays: 30, // unchanged
       bannerText: "Maintenance tonight",
-      overlayMessage: "", // unchanged
     });
     expect(updated).toMatchObject({
       saveOptions: false,
@@ -508,7 +517,7 @@ describe("settings", () => {
       newValue: "Maintenance tonight",
     });
 
-    await source.settings.update({ retentionDays: 14, minExtensionVersion: "1.0.0" });
+    await source.settings.update({ retentionDays: 14 });
     expect((await source.audit.list())[0]).toMatchObject({
       target: "Days to keep options",
       oldValue: "30",
@@ -539,9 +548,8 @@ describe("settings", () => {
     const { source } = await setupSignedIn(ADMIN);
     const before = await source.settings.get();
     await expectCode(source.settings.update({ bannerText: "x".repeat(281) }), "invalid_input");
-    await expectCode(source.settings.update({ minExtensionVersion: "2" }), "invalid_input");
     await expectCode(
-      source.settings.update({ extensionDownloadUrl: "http://example.com/extension.zip" }),
+      source.settings.update({ disclaimerText: "x".repeat(501) }),
       "invalid_input",
     );
     expect(await source.settings.get()).toEqual(before);
@@ -886,31 +894,6 @@ describe("searches", () => {
   });
 });
 
-describe("extension status", () => {
-  it("reports a ready extension as outdated when it is below the minimum version", async () => {
-    const { source, demo } = await setupSignedIn(ADMIN);
-    expect(await source.extension.getStatus()).toEqual({ state: "ready", version: "1.0.0" });
-
-    await source.settings.update({ minExtensionVersion: "1.0.1" });
-    expect(await source.extension.getStatus()).toEqual({ state: "outdated", version: "1.0.0" });
-
-    // Only a ready extension can be outdated.
-    await demo.setExtensionState("signed_out");
-    expect(await source.extension.getStatus()).toEqual({ state: "signed_out", version: "1.0.0" });
-    await demo.setExtensionState("not_installed");
-    expect(await source.extension.getStatus()).toEqual({ state: "not_installed", version: null });
-
-    // Versions are compared as numbers, part by part: 0.10.0 is below 1.0.0, and 1.10.0 is above it.
-    await demo.setExtensionState("ready");
-    await source.settings.update({ minExtensionVersion: "1.0.0" });
-    expect((await source.extension.getStatus()).state).toBe("ready");
-    await source.settings.update({ minExtensionVersion: "0.10.0" });
-    expect((await source.extension.getStatus()).state).toBe("ready");
-    await source.settings.update({ minExtensionVersion: "1.10.0" });
-    expect((await source.extension.getStatus()).state).toBe("outdated");
-  });
-});
-
 describe("dashboard", () => {
   it("counts today's and this week's searches", async () => {
     const { source } = await setupSignedIn(ADMIN);
@@ -1163,7 +1146,6 @@ describe("demo reset", () => {
     await source.airlines.setEnabled(united.id, false);
     await source.options.clearAll();
     await source.settings.update({ bannerText: "Temporary" });
-    await demo.setExtensionState("not_installed");
 
     test.advance(10);
     await demo.reset();
@@ -1172,8 +1154,7 @@ describe("demo reset", () => {
     expect((await unitedOf(source)).enabled).toBe(true);
     expect(await source.options.list()).toHaveLength(SEED_OPTION_COUNT);
     expect((await source.settings.get()).bannerText).toBe("");
-    expect(await source.extension.getStatus()).toEqual({ state: "ready", version: "1.0.0" });
-    expect(await source.audit.list()).toHaveLength(4);
+    expect(await source.audit.list()).toHaveLength(5);
 
     // The reset is saved: a new instance on the same storage sees the fresh data.
     const reopened = setup(test.storage, "b", test.now());
@@ -1265,9 +1246,6 @@ describe("seed data in detail", () => {
       bannerText: "",
       disclaimerText:
         "Milepost is a private viewing tool. It is not affiliated with any airline and does not book tickets.",
-      minExtensionVersion: "1.0.0",
-      extensionDownloadUrl: "",
-      overlayMessage: "",
     });
   });
 
@@ -1429,7 +1407,7 @@ describe("pricing rules: edge cases", () => {
 
     expect((await defaultRuleOfUnited(test.source)).ratePerMile).toBe(0.016);
     const united = await unitedOf(test.source);
-    const subject = { airlineId: united.id, cabin: "economy", awardLabel: null } as const;
+    const subject = { airlineId: united.id, cabin: "economy", awardLabel: null, isPromo: false } as const;
     expect(selectRule(await test.source.rules.list(), subject, test.now())?.ratePerMile).toBe(
       0.016,
     );
@@ -1438,7 +1416,7 @@ describe("pricing rules: edge cases", () => {
   it("removes a brand-new cabin rule with undo, and brings it back with a second undo", async () => {
     const test = await setupSignedIn(ADMIN);
     const united = await unitedOf(test.source);
-    const subject = { airlineId: united.id, cabin: "first", awardLabel: null } as const;
+    const subject = { airlineId: united.id, cabin: "first", awardLabel: null, isPromo: false } as const;
 
     test.advance(1);
     const cabinRule = await test.source.rules.create({
@@ -1590,7 +1568,7 @@ describe("settings: edge cases", () => {
 
     await source.auth.signOut();
     await source.auth.signIn(ADMIN, DEMO_PASSWORD);
-    expect(await source.audit.list()).toHaveLength(4);
+    expect(await source.audit.list()).toHaveLength(5);
   });
 
   it("applies none of a mixed update when one value is refused", async () => {
@@ -1598,7 +1576,7 @@ describe("settings: edge cases", () => {
     const before = await source.settings.get();
     // A member holds neither permission, whichever group the fields belong to.
     await expectCode(
-      source.settings.update({ retentionDays: 7, overlayMessage: "Hello" }),
+      source.settings.update({ retentionDays: 7, bannerText: "Hello" }),
       "forbidden",
     );
     expect(await source.settings.get()).toEqual(before);
@@ -1821,10 +1799,10 @@ describe("live search (demo)", () => {
   it("lets only people who manage accounts see and change them", async () => {
     const member = await setupSignedIn(MEMBER);
     await expectCode(member.source.liveSearch.getStatus(), "forbidden");
-    await expectCode(member.source.liveSearch.addAccount("X"), "forbidden");
+    await expectCode(member.source.liveSearch.addAccount("X", "united"), "forbidden");
 
     const { source } = await setupSignedIn(ADMIN);
-    await source.liveSearch.addAccount("Test account 3");
+    await source.liveSearch.addAccount("Test account 3", "united");
     const accountsOf = async () => {
       const status = await source.liveSearch.getStatus();
       if (!status.online) throw new Error("The demo worker is always online.");

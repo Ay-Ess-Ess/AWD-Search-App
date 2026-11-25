@@ -9,12 +9,19 @@
 import type { AwardOption, Id, IsoDateTime } from "./types";
 
 /**
- * - needs_sign_in: nobody is signed in to the account's window; a person signs in by hand once
- * - signing_in:    the window is open on the worker computer, waiting for that person
- * - ready:         signed in; searches use the account's window
- * - banned:        the airline locked it or treated it as a robot; never used again until an admin clears it
+ * - needs_sign_in:  nobody is signed in to the account's window; it needs a sign-in
+ * - signing_in:     the worker is signing in (typing the saved email and password)
+ * - awaiting_code:  United asked for a one-time code; someone enters it in the admin panel
+ * - ready:          signed in; searches use the account's window
+ * - banned:         the airline locked it or treated it as a robot; never used again until an admin clears it
  */
-export const AWARD_ACCOUNT_STATES = ["needs_sign_in", "signing_in", "ready", "banned"] as const;
+export const AWARD_ACCOUNT_STATES = [
+  "needs_sign_in",
+  "signing_in",
+  "awaiting_code",
+  "ready",
+  "banned",
+] as const;
 export type AwardAccountState = (typeof AWARD_ACCOUNT_STATES)[number];
 
 /**
@@ -24,11 +31,22 @@ export type AwardAccountState = (typeof AWARD_ACCOUNT_STATES)[number];
 export const BAN_REASONS = ["locked", "robot_check"] as const;
 export type BanReason = (typeof BAN_REASONS)[number];
 
-/** One airline account the worker searches with, as the website sees it. No password is ever stored. */
+/**
+ * One airline account the worker searches with, as the website sees it. A
+ * password is only stored when the team sets up hands-free sign-in, and even
+ * then it stays encrypted in the database and never reaches the browser; here
+ * only `credentialEmail` says whether a saved sign-in exists.
+ */
 export interface AwardAccount {
   id: Id;
   /** A name the team chose, e.g. "Test account 1". */
   label: string;
+  /**
+   * The airline this account is for, by `Airline.code` (e.g. "united"). Only
+   * airlines with live search (see `hasLiveSearch`) can sign in and search;
+   * accounts for other airlines are kept for when their connector is built.
+   */
+  airlineCode: string;
   state: AwardAccountState;
   /** The airline's own words when something went wrong while signing in. */
   signInMessage: string | null;
@@ -43,6 +61,12 @@ export interface AwardAccount {
   /** When the open window closes if no search uses it; null when no window is open. */
   windowClosesAt: IsoDateTime | null;
   createdAt: IsoDateTime;
+  /**
+   * The saved email for hands-free sign-in, when one is stored for this
+   * account; null when there is none. The website's server adds it; the worker
+   * leaves it undefined.
+   */
+  credentialEmail?: string | null;
 }
 
 /** The airline refused the worker computer itself, so every account on it is stuck. */

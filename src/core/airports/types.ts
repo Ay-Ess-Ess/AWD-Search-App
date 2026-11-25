@@ -14,4 +14,10 @@ export interface Airport {
   country: string;
   /** True for major airports. They are listed before smaller ones. */
   large: boolean;
+  /**
+   * True for a metropolitan "all airports" entry (code "NYC", "LON" …): not a
+   * real airport but a city whose code United accepts to search every airport
+   * at once. See ./metros.ts.
+   */
+  allAirports?: boolean;
 }

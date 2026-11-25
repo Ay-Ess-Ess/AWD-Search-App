@@ -36,6 +36,8 @@ export const search = {
     airportCount: { one: "{count} result", other: "{count} results" },
     noAirports: "No airport found",
     noAirportsHint: "Try a city name or a three-letter code.",
+    /** The sub-line of a city's "all airports" row (NYC, LON …). */
+    allAirports: "All airports",
     loadingAirports: "Loading airports…",
     tagSelected: "Selected",
     tagDestination: "Your destination",
@@ -146,6 +148,31 @@ export const search = {
         title: "{airline} answered, but its results could not be read",
         body: "Tell an admin: the results reader needs an update.",
       },
+    },
+
+    /** A flight with a "members pay" promo price, shown beside the standard one. */
+    promo: {
+      /** The label for the promo (member) price. */
+      badge: "Promo",
+      /** The label for the standard price. */
+      standard: "Standard",
+      /** The savings tag on the main price when the promo is the cheaper one, e.g. "Save 10%". */
+      save: "Save {percent}%",
+      /** The second price shown for comparison, e.g. "Promo 80,000 · $1,440.00". */
+      altLine: "{label} {miles} · {cash}",
+    },
+
+    /** The itinerary a flight opens inline on click, read segment by segment and copied to Sabre. */
+    itinerary: {
+      /** The button that copies the Sabre segment lines. */
+      copy: "Copy for Sabre",
+      copied: "Copied",
+      /** The layover between two segments, e.g. "2:05 in FCO". */
+      connection: "{time} in {airport}",
+      /** The total journey time in the footer. */
+      total: "Total {time}",
+      /** Shown when an older saved option has no segment detail. */
+      noSegments: "No segment detail for this flight.",
     },
   },
 

@@ -1,29 +1,71 @@
-/** Text for Admin → United accounts: the accounts the live search runs with. */
+/** Text for Admin → Accounts: the airline accounts the live search runs with. */
 export const adminAccounts = {
-  title: "United accounts",
+  title: "Accounts",
   description:
-    "Each account has its own Chrome window on the search computer. Sign in to it there by hand once; every search then changes the search in that window's tab. A window closes after {hours} hours without searches and stays signed in for the next one. Each search uses the account that searched longest ago; a banned account is skipped and the others keep searching.",
+    "Add the airline accounts the searches use, one per airline you fly. Airlines with live search (United today) sign in on the search computer and run the search there; for other airlines the account is kept for when its connector is built. An account's window closes after {hours} hours without searches and stays signed in for the next one.",
 
   form: {
-    title: "Add an account",
-    label: "Name",
-    labelPlaceholder: "e.g. Test account 2",
-    hint: "Only a name for the team. No password is asked for or stored: you sign in on the search computer.",
     add: "Add account",
-    added: "{label} was added. Press “Sign in” and sign in on the search computer.",
+  },
+
+  /** The header above each airline's accounts in the list. */
+  airlineGroup: "{airline}",
+  /** Shown on an airline that has no live search yet. */
+  noLiveSearch:
+    "Live search for {airline} isn't available yet. The account and its sign-in are kept for when it is.",
+
+  addDialog: {
+    title: "Add an account",
+    body: "Pick the airline, give the account a name, and enter its sign-in. For United the worker signs in for you; this turns green once United shows flights, and if United asks for a one-time code you enter it here.",
+    airlineLabel: "Airline",
+    nameLabel: "Name",
+    namePlaceholder: "e.g. Test account 2",
+    nameRequired: "Enter a name for the account.",
+    emailLabel: "Airline email or member number",
+    emailPlaceholder: "you@example.com",
+    emailRequired: "Enter the airline email or member number.",
+    passwordLabel: "Password",
+    passwordRequired: "Enter the password.",
+    submit: "Log in & save account",
+    submitStore: "Save account",
+    working: "Signing in… the account's Chrome window is opening on the search computer.",
+    ready: "Signed in. This account is ready to search.",
+    stored: "Account saved. {airline} has no live search yet, so it is kept for when it does.",
+    done: "Done",
+    failedTitle: "Could not sign in",
+    failed:
+      "The worker could not sign this account in. Check the email and password, then try again.",
+    machineBlocked: "United is refusing the search computer right now, so no account can sign in.",
+    editDetails: "Edit details",
+    tryAgain: "Try again",
+  },
+
+  code: {
+    enter: "Enter code",
+    enterFor: "Enter the code United sent for {label}",
+    title: "Enter the code for {label}",
+    body: "United sent a one-time code to this account's email or phone. Enter it and the worker finishes signing in.",
+    label: "Verification code",
+    placeholder: "123456",
+    required: "Enter the code United sent.",
+    submit: "Submit code",
   },
 
   list: "Accounts",
   states: {
     needs_sign_in: "Needs sign-in",
-    signing_in: "Waiting for sign-in…",
+    signing_in: "Signing in…",
+    awaiting_code: "Enter the code",
     ready: "Signed in",
     banned: "Banned",
   },
   hints: {
-    needs_sign_in: "Press “Sign in”: its Chrome window opens on the search computer.",
+    needs_sign_in:
+      "Press “Sign in”. With a saved sign-in the worker signs in by itself; otherwise its Chrome window opens on the search computer for you.",
     signing_in:
-      "Sign in in the Chrome window on the search computer, including any code United sends. It turns green once United shows flights.",
+      "Signing in on the search computer. If United asks for a code, you enter it here. It turns green once United shows flights.",
+    awaiting_code:
+      "United sent a one-time code. Press “Enter code” and type it in; the worker finishes signing in.",
   },
   windowOpen: "window open, closes {time} without searches",
   windowClosed: "window closed; it opens again with the next search",
@@ -47,6 +89,27 @@ export const adminAccounts = {
   clearBanFor: "Clear the ban of {label}",
   removeFor: "Remove {label}",
 
+  credentials: {
+    on: "Auto sign-in · {email}",
+    off: "No saved sign-in; press “Sign in” to sign in by hand.",
+    add: "Add sign-in",
+    edit: "Edit sign-in",
+    addFor: "Add a saved sign-in for {label}",
+    editFor: "Edit the saved sign-in for {label}",
+    title: "Auto sign-in for {label}",
+    body: "Save the United email and password for this account. The worker types them into United’s sign-in box so nobody signs in by hand. The password is encrypted before it is stored and is never shown again. United may still ask for a one-time code, which someone enters in the window.",
+    emailLabel: "United email or MileagePlus number",
+    emailPlaceholder: "you@example.com",
+    passwordLabel: "Password",
+    passwordHint: "Saving replaces the stored password. To change only the email, type the password again.",
+    save: "Save sign-in",
+    saved: "Saved the sign-in for {label}.",
+    remove: "Remove saved sign-in",
+    removed: "Removed the saved sign-in for {label}.",
+    emailRequired: "Enter the United email or MileagePlus number.",
+    passwordRequired: "Enter the password.",
+  },
+
   confirmClear: {
     title: "Use {label} again?",
     body: "Only after you checked the account on united.com. It needs a new sign-in. If United still takes it for a robot, it will ban it again.",
@@ -61,8 +124,8 @@ export const adminAccounts = {
   },
 
   empty: {
-    title: "No United accounts yet",
-    body: "Add the accounts the searches should use, then sign in to each one on the search computer.",
+    title: "No accounts yet",
+    body: "Add the airline accounts the searches should use — for United the worker signs each one in for you.",
   },
   offline: {
     title: "The search computer is not running",
@@ -86,6 +149,6 @@ export const adminAccounts = {
     signIn: "Nobody is signed in to United",
     signInBody:
       "Members cannot search until someone signs in to an account on the search computer.",
-    action: "Open United accounts",
+    action: "Open accounts",
   },
 };

@@ -23,6 +23,8 @@ export function ruleTarget(airlineName: string, match: RuleMatch): string {
   switch (match.type) {
     case "default":
       return `${airlineName} · all awards`;
+    case "promo":
+      return `${airlineName} · promo awards`;
     case "cabin":
       return `${airlineName} · ${CABIN_NAMES[match.cabin]} cabin`;
     case "label":
@@ -44,9 +46,6 @@ export const SETTING_NAMES: Record<keyof Settings, string> = {
   retentionDays: "Days to keep options",
   bannerText: "Notice banner",
   disclaimerText: "Disclaimer",
-  minExtensionVersion: "Minimum extension version",
-  extensionDownloadUrl: "Extension download link",
-  overlayMessage: "Overlay message",
 };
 
 /** A setting's value as text: switches as "on"/"off", everything else as written. */

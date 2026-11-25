@@ -1,6 +1,6 @@
 /**
  * Live search in the demo: two pretend United accounts kept in memory and
- * invented results (the same ones the demo extension "reads") after a short
+ * invented results (the same ones the demo reader "reads") after a short
  * wait. The demo never bans an account, and "Sign in" signs in at once.
  */
 import {
@@ -30,10 +30,17 @@ export interface LiveSearchPortOptions {
   searchDelayMs: number;
 }
 
-function newAccount(id: Id, label: string, createdAt: Date, signedIn: boolean): AwardAccount {
+function newAccount(
+  id: Id,
+  label: string,
+  createdAt: Date,
+  signedIn: boolean,
+  airlineCode: string,
+): AwardAccount {
   return {
     id,
     label,
+    airlineCode,
     state: signedIn ? "ready" : "needs_sign_in",
     signInMessage: null,
     bannedReason: null,
@@ -61,12 +68,18 @@ export function createLiveSearchPort(
 ): LiveSearchPort {
   // Created on first use, with the store's clock.
   let accounts: AwardAccount[] | null = null;
+  // Saved sign-ins, account id → email (the demo keeps no real password).
+  const credentials = new Map<Id, string>();
 
   function accountsAt(now: Date): AwardAccount[] {
     accounts ??= DEMO_LABELS.map((label, index) =>
-      newAccount(`demo-account-${index + 1}`, label, now, true),
+      newAccount(`demo-account-${index + 1}`, label, now, true, "united"),
     );
     return accounts;
+  }
+
+  function withCredentialEmail(account: AwardAccount): AwardAccount {
+    return { ...account, credentialEmail: credentials.get(account.id) ?? null };
   }
 
   function findAccount(list: AwardAccount[], accountId: Id): AwardAccount {
@@ -122,18 +135,20 @@ export function createLiveSearchPort(
       store.read("accounts.manage", (call) => ({
         online: true as const,
         worker: {
-          accounts: structuredClone(accountsAt(call.now)),
+          accounts: structuredClone(accountsAt(call.now)).map(withCredentialEmail),
           machineBlock: null,
           dailyLimit: DEMO_DAILY_LIMIT,
           idleMinutes: DEMO_IDLE_MINUTES,
         },
       })),
 
-    addAccount: (label: string) =>
+    addAccount: (label: string, airlineCode: string) =>
       store.read("accounts.manage", (call) => {
         const trimmed = label.trim();
         if (trimmed === "") throw new AppError("invalid_input");
-        accountsAt(call.now).push(newAccount(call.newId(), trimmed, call.now, false));
+        const account = newAccount(call.newId(), trimmed, call.now, false, airlineCode);
+        accountsAt(call.now).push(account);
+        return withCredentialEmail(account);
       }),
 
     removeAccount: (accountId: Id) =>
@@ -141,11 +156,24 @@ export function createLiveSearchPort(
         const list = accountsAt(call.now);
         findAccount(list, accountId);
         accounts = list.filter((account) => account.id !== accountId);
+        credentials.delete(accountId);
       }),
 
     // The demo has no window to open: the account is signed in at once.
     openSignIn: (accountId: Id) =>
       store.read("accounts.manage", (call) => {
+        const account = findAccount(accountsAt(call.now), accountId);
+        if (account.state === "banned") throw new AppError("conflict");
+        account.state = "ready";
+        account.signInMessage = null;
+        account.signedInAt = call.now.toISOString();
+        account.windowClosesAt = idleEnd(call.now);
+      }),
+
+    // The demo never really asks for a code; accept one and sign the account in.
+    submitSignInCode: (accountId: Id, code: string) =>
+      store.read("accounts.manage", (call) => {
+        void code;
         const account = findAccount(accountsAt(call.now), accountId);
         if (account.state === "banned") throw new AppError("conflict");
         account.state = "ready";
@@ -166,6 +194,20 @@ export function createLiveSearchPort(
         account.bannedReason = null;
         account.bannedAt = null;
         account.bannedMessage = null;
+      }),
+
+    setCredentials: (accountId: Id, email: string, password: string) =>
+      store.read("accounts.manage", (call) => {
+        findAccount(accountsAt(call.now), accountId);
+        const trimmed = email.trim();
+        if (trimmed === "" || password === "") throw new AppError("invalid_input");
+        credentials.set(accountId, trimmed);
+      }),
+
+    clearCredentials: (accountId: Id) =>
+      store.read("accounts.manage", (call) => {
+        findAccount(accountsAt(call.now), accountId);
+        credentials.delete(accountId);
       }),
   };
 }

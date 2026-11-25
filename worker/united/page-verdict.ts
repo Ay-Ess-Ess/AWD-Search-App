@@ -15,7 +15,8 @@ import type { Page } from "@playwright/test";
 import { united } from "../../src/core/airlines/united";
 import type { BanReason } from "../../src/core/award-search";
 import type { LegQuery } from "../../src/core/types";
-import { listenForFlightData } from "./flight-data";
+import { moveMouseRandom, scrollHuman } from "../human";
+import { flightCount, listenForFlightData } from "./flight-data";
 
 export type PageVerdict =
   | { kind: "flights"; payloads: unknown[] }
@@ -27,8 +28,21 @@ export type PageVerdict =
 const POLL_MS = 750;
 /** United's page shows its sign-in box for a moment while it checks the session. */
 const SIGN_IN_GRACE_MS = 5_000;
-/** After the first flight answer, wait a little for any later ones. */
-const SETTLE_MS = 1_500;
+/**
+ * United fetches its awards in two calls at once: the nonstop list comes back
+ * in well under a second, the connections list several seconds later (it shops
+ * every partner). The search returns only once no shopping call is still in
+ * flight (see flight-data) and the flight count has then held steady this long,
+ * so the connections are read too. A blind timer here used to return in the gap
+ * between the two answers and keep only the nonstops.
+ */
+const RESULTS_SETTLE_MS = 2_000;
+/**
+ * How long to keep waiting after United's first (empty "validate") answer for
+ * the real flight list. If none arrives in this time, the day truly has no
+ * award seats, and the empty answer is returned as such.
+ */
+const RESULTS_GRACE_MS = 12_000;
 const MAX_TEXT = 30_000;
 const QUOTE_MAX = 200;
 
@@ -132,6 +146,14 @@ async function inspect(page: Page, elapsedMs: number): Promise<PageVerdict | nul
   return null;
 }
 
+/**
+ * Scrolls the results gradually so United loads awards it keeps back until the
+ * list is scrolled, while looking like a person browsing. Best-effort.
+ */
+async function nudgeLoadMore(page: Page): Promise<void> {
+  await scrollHuman(page);
+}
+
 export async function searchOnResultsPage(
   page: Page,
   leg: LegQuery,
@@ -157,16 +179,49 @@ export async function searchOnResultsPage(
       return { kind: "machine_blocked", detail: "United answered 403 (access denied)." };
     }
 
+    let firstAnswerAt: number | null = null;
+    let lastCount = 0;
+    let countChangedAt = 0;
+    let pollTick = 0;
     while (Date.now() - started < timeoutMs) {
-      if (listener.payloads.length > 0) {
-        await sleep(SETTLE_MS);
-        return { kind: "flights", payloads: [...listener.payloads] };
+      pollTick++;
+      // Every 4–7 polls, nudge the mouse to a random spot so the session looks
+      // like someone sitting at the browser. The interval is randomised to avoid
+      // a detectable fixed cadence.
+      if (pollTick % (4 + Math.floor(Math.random() * 4)) === 0) {
+        await moveMouseRandom(page);
+      }
+      const count = flightCount(listener.payloads);
+      if (count > 0) {
+        if (count !== lastCount) {
+          lastCount = count;
+          countChangedAt = Date.now();
+        }
+        // Keep pulling (United loads more as the page scrolls) until it has
+        // stopped fetching and the count has settled, so the connections are in
+        // too. A shopping call still in flight means more awards are coming; the
+        // whole-page timeout below still bounds a call that never answers.
+        await nudgeLoadMore(page);
+        const settled = Date.now() - countChangedAt >= RESULTS_SETTLE_MS;
+        if (settled && listener.pendingShopRequests() === 0) {
+          return { kind: "flights", payloads: [...listener.payloads] };
+        }
+      } else if (listener.payloads.length > 0) {
+        firstAnswerAt ??= Date.now();
+        // Only the "validate" answer (empty flight list) after the grace: a
+        // genuinely empty day (no award seats).
+        if (Date.now() - firstAnswerAt > RESULTS_GRACE_MS) {
+          return { kind: "flights", payloads: [...listener.payloads] };
+        }
       }
       const verdict = await inspect(page, Date.now() - started);
       if (verdict) return verdict;
       await sleep(POLL_MS);
     }
-    return { kind: "timeout", detail: "United's results page did not finish in time." };
+    // Out of time: return whatever awards were gathered rather than dropping them.
+    return lastCount > 0
+      ? { kind: "flights", payloads: [...listener.payloads] }
+      : { kind: "timeout", detail: "United's results page did not finish in time." };
   } finally {
     listener.stop();
   }

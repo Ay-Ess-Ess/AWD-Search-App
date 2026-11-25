@@ -15,7 +15,7 @@
  * and Tab leaves the field.
  */
 import { Autocomplete as BaseAutocomplete } from "@base-ui/react/autocomplete";
-import type { FocusEvent, ReactNode } from "react";
+import { Fragment, type FocusEvent, type ReactNode } from "react";
 
 import {
   FIELD_BOX_LABEL_CLASSES,
@@ -63,6 +63,12 @@ export interface ComboboxProps<Item> {
   trailing?: ReactNode;
   /** Items that are listed but cannot be chosen (greyed out). */
   isItemDisabled?: (item: Item) => boolean;
+  /**
+   * A small caps header rendered above an item that begins a group (e.g. a
+   * city's name above its airports). Return undefined for items that do not
+   * start a group. The header is presentational and cannot be focused.
+   */
+  groupLabel?: (item: Item) => ReactNode;
   /** The small title at the top of the list, e.g. "Matching airports". */
   listTitle?: string;
   /** The text at the top right of the list, e.g. "2 results". */
@@ -105,6 +111,7 @@ export function Combobox<Item>({
   label,
   trailing,
   isItemDisabled,
+  groupLabel,
   listTitle,
   listCount,
   emptyHint,
@@ -215,7 +222,15 @@ export function Combobox<Item>({
       )}
 
       <BaseAutocomplete.Portal>
-        <BaseAutocomplete.Positioner align="start" sideOffset={8} className="z-50">
+        <BaseAutocomplete.Positioner
+          align="start"
+          sideOffset={8}
+          className="z-50"
+          // The search-form boxes sit near the top of the page: keep the list
+          // below the field (shifting it to stay on screen) instead of letting
+          // it flip up over the heading when space below is tight.
+          collisionAvoidance={appearance === "field" ? { side: "shift" } : undefined}
+        >
           <BaseAutocomplete.Popup
             aria-busy={loading ? true : undefined}
             className={cn(
@@ -253,25 +268,34 @@ export function Combobox<Item>({
                 ) : null}
               </BaseAutocomplete.Empty>
               <BaseAutocomplete.List>
-                {(item: Item) => (
-                  <BaseAutocomplete.Item
-                    key={itemKey(item)}
-                    value={item}
-                    disabled={isItemDisabled?.(item) ?? false}
-                    // Runs for a mouse click and for Enter on the highlighted
-                    // item. Base UI then writes the item's label into the input.
-                    onClick={() => onValueChange(item)}
-                    // Base UI also chooses an item when the mouse button is
-                    // pressed somewhere else and released over it. That path
-                    // never calls onClick, so the parent would keep its old
-                    // value while the input shows the new label. Switching
-                    // it off leaves the plain click as the only mouse gesture.
-                    onMouseUp={(event) => event.preventBaseUIHandler()}
-                    className="group cursor-pointer rounded-md px-2 py-[7px] text-base select-none data-disabled:cursor-not-allowed data-disabled:opacity-45 data-highlighted:bg-sunken"
-                  >
-                    {renderItem !== undefined ? renderItem(item) : itemLabel(item)}
-                  </BaseAutocomplete.Item>
-                )}
+                {(item: Item) => {
+                  const header = groupLabel?.(item);
+                  return (
+                    <Fragment key={itemKey(item)}>
+                      {header !== undefined && header !== null ? (
+                        <div role="presentation" className="label-caps px-3.5 pt-2.5 pb-1">
+                          {header}
+                        </div>
+                      ) : null}
+                      <BaseAutocomplete.Item
+                        value={item}
+                        disabled={isItemDisabled?.(item) ?? false}
+                        // Runs for a mouse click and for Enter on the highlighted
+                        // item. Base UI then writes the item's label into the input.
+                        onClick={() => onValueChange(item)}
+                        // Base UI also chooses an item when the mouse button is
+                        // pressed somewhere else and released over it. That path
+                        // never calls onClick, so the parent would keep its old
+                        // value while the input shows the new label. Switching
+                        // it off leaves the plain click as the only mouse gesture.
+                        onMouseUp={(event) => event.preventBaseUIHandler()}
+                        className="group cursor-pointer rounded-md px-2 py-[7px] text-base select-none data-disabled:cursor-not-allowed data-disabled:opacity-45 data-highlighted:bg-sunken"
+                      >
+                        {renderItem !== undefined ? renderItem(item) : itemLabel(item)}
+                      </BaseAutocomplete.Item>
+                    </Fragment>
+                  );
+                }}
               </BaseAutocomplete.List>
             </div>
             {showKeyHints ? (

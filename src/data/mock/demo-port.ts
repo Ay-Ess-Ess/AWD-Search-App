@@ -1,18 +1,13 @@
 /**
  * Controls that only the demo has: start a session without a sign-in page,
- * start over, pretend the browser extension is in some state, and pretend it
- * read an airline's results page.
+ * start over, and pretend a results page was read for a search.
  */
-import type { ExtensionStatus } from "@/core/types";
 import type { DemoPort } from "../ports";
 import { signedInUser } from "./access";
 import { simulateCapturedOptions } from "./capture";
 import { requireAirline, requireSearch } from "./lookups";
 import { buildSeed } from "./seed";
 import type { MockStore } from "./store";
-
-/** The version the pretend extension reports whenever it is installed. */
-const DEMO_EXTENSION_VERSION = "1.0.0";
 
 export function createDemoPort(store: MockStore): DemoPort {
   return {
@@ -46,21 +41,12 @@ export function createDemoPort(store: MockStore): DemoPort {
         Object.assign(call.state, fresh);
       }),
 
-    setExtensionState: (state) =>
-      store.change("workspace.use", (call) => {
-        const status: ExtensionStatus = {
-          state,
-          version: state === "not_installed" ? null : DEMO_EXTENSION_VERSION,
-        };
-        call.state.extension = status;
-      }),
-
     simulateCapture: (searchId) =>
       store.change("workspace.use", (call) => {
         const search = requireSearch(call.state, searchId);
         const airline = requireAirline(call.state, search.airlineId);
 
-        // A switched-off airline has no overlay, so nothing is read at all.
+        // A switched-off airline is not read at all.
         if (!airline.enabled) return { saved: 0 };
 
         const found = simulateCapturedOptions(search, airline.code);

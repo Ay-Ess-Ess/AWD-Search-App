@@ -71,9 +71,18 @@ export type ConnectorHealth = "ok" | "error" | "idle" | "unknown";
 export const ROUNDING_STEPS = [0.01, 1, 5, 10] as const;
 export type RoundingStep = (typeof ROUNDING_STEPS)[number];
 
-/** What a rule applies to. The most specific match wins: label, then cabin, then default. */
+/**
+ * What a rule applies to. A promo match wins first, then the most specific of
+ * the rest: label, then cabin, then default.
+ */
 export type RuleMatch =
   | { type: "default" }
+  /**
+   * Award options that show a lower member/promo price (an `AwardOption` with
+   * `memberMiles`). These are priced on the member miles, and this rule's rate
+   * is used for them instead of any label, cabin or default rule.
+   */
+  | { type: "promo" }
   | { type: "cabin"; cabin: Cabin }
   /** Case-insensitive "contains" on the award label the airline shows. */
   | { type: "label"; labels: string[] };
@@ -159,6 +168,30 @@ export interface Search extends SearchQuery {
 }
 
 /**
+ * One flight segment of an award option, with the detail needed to read a
+ * trip segment by segment and to re-key it into a GDS (Sabre). The booking
+ * class is the award class of the option this segment belongs to.
+ */
+export interface FlightSegment {
+  /** Marketing-carrier code, e.g. "UA". */
+  carrier: string;
+  /** Flight number without the carrier, e.g. "510". */
+  flightNumber: string;
+  /** The award booking class (RBD), e.g. "X". Null when the airline did not give one. */
+  bookingClass: string | null;
+  origin: AirportCode;
+  destination: AirportCode;
+  departsAt: LocalDateTime;
+  arrivesAt: LocalDateTime;
+  /** Equipment (aircraft) code, e.g. "789". Null when unknown. */
+  equipment: string | null;
+  /** Equipment description, e.g. "Boeing 787-9 Dreamliner". Null when unknown. */
+  equipmentName: string | null;
+  /** Flight time of this segment in minutes, as the airline gives it. */
+  travelMinutes: number | null;
+}
+
+/**
  * One award option exactly as an airline page shows it.
  * This is what a connector returns; it never contains a cash price.
  */
@@ -179,11 +212,20 @@ export interface AwardOption {
   awardLabel: string | null;
   /** Miles for ONE passenger. */
   miles: number;
+  /**
+   * The lower "members pay" miles an airline promo shows for ONE passenger,
+   * when it is a real discount (below `miles`). Absent when there is no promo.
+   */
+  memberMiles?: number;
+  /** Percent saved by the member/promo price versus `miles`. Absent without a promo. */
+  promoSavingsPercent?: number;
   /** Taxes and fees for ONE passenger. */
   taxes: number;
   taxesCurrency: CurrencyCode;
   /** Seats left at this price, when the airline shows it. */
   seatsLeft: number | null;
+  /** Each flight segment in order, for the itinerary view. Absent on older saved options. */
+  segments?: FlightSegment[];
 }
 
 /** An option that was viewed and saved to the results board. */
@@ -215,7 +257,7 @@ export interface Session {
 }
 
 // ---------------------------------------------------------------------------
-// Settings, audit log, extension, dashboard
+// Settings, audit log, dashboard
 // ---------------------------------------------------------------------------
 
 export interface Settings {
@@ -227,12 +269,6 @@ export interface Settings {
   bannerText: string;
   /** Legal note shown in the footer, e.g. "Not affiliated with any airline". */
   disclaimerText: string;
-  /** Extensions older than this are asked to update. */
-  minExtensionVersion: string;
-  /** Where team members download the packaged extension. */
-  extensionDownloadUrl: string;
-  /** Short message shown in the overlay bar on airline pages. */
-  overlayMessage: string;
 }
 
 export const AUDIT_ACTIONS = [
@@ -260,19 +296,6 @@ export interface AuditEntry {
   oldValue: string | null;
   newValue: string | null;
   createdAt: IsoDateTime;
-}
-
-/**
- * - not_installed: the website cannot reach the extension
- * - signed_out:    installed, but it has no token for this site yet
- * - outdated:      installed, but older than `Settings.minExtensionVersion`
- * - ready:         installed, signed in and up to date
- */
-export type ExtensionState = "not_installed" | "signed_out" | "outdated" | "ready";
-
-export interface ExtensionStatus {
-  state: ExtensionState;
-  version: string | null;
 }
 
 export interface DashboardStats {

@@ -2,7 +2,7 @@
  * The choices above the live results (sort, nonstop only, enough seats,
  * cabin) and the pure functions that apply them to the priced options.
  */
-import type { CashPrice } from "@/core/pricing";
+import type { AwardQuote, CashPrice } from "@/core/pricing";
 import type { AwardOption, Cabin } from "@/core/types";
 
 export const OPTION_SORTS = ["cash", "miles", "departure"] as const;
@@ -19,7 +19,14 @@ export interface OptionFilters {
 /** An option with the cash price our rules give it. */
 export interface PricedOption {
   option: AwardOption;
+  /** The cash price we would sell at: the cheaper of the standard and promo quotes. */
   price: CashPrice;
+  /** The miles `price` is based on. Defaults to the option's standard miles. */
+  miles?: number;
+  /** True when `price` is the promo (member) quote. */
+  isPromo?: boolean;
+  /** The pricier alternative quote, to show "with and without promo". Null when there is none. */
+  alt?: AwardQuote | null;
 }
 
 /** The cabin chosen in the form when it has options, otherwise every cabin. */

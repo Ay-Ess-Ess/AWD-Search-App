@@ -59,12 +59,9 @@ export const MIN_RETENTION_DAYS = 1;
 export const MAX_RETENTION_DAYS = 365;
 export const MAX_BANNER_LENGTH = 280;
 export const MAX_DISCLAIMER_LENGTH = 500;
-export const MAX_OVERLAY_LENGTH = 120;
 
 const AIRPORT_CODE = /^[A-Z]{3}$/;
 const CURRENCY_CODE = /^[A-Z]{3}$/;
-const VERSION_NUMBER = /^\d+\.\d+\.\d+$/;
-const HTTPS_PREFIX = "https://";
 
 // ---------------------------------------------------------------------------
 // Small building blocks, shared by several schemas
@@ -93,17 +90,6 @@ const INVITABLE_ROLES = ["member", "admin"] as const satisfies readonly Role[];
 /** Rates are stored with six decimals; a finer rate would be rounded away without a word. */
 function hasFewEnoughDecimals(rate: number): boolean {
   return Number(rate.toFixed(RATE_DECIMALS)) === rate;
-}
-
-function isHttpsUrl(value: string): boolean {
-  if (!value.startsWith(HTTPS_PREFIX)) return false;
-  try {
-    // The URL constructor throws when the address cannot be parsed.
-    new URL(value);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -216,6 +202,7 @@ const ruleMatchSchema = z.discriminatedUnion(
   "type",
   [
     z.object({ type: z.literal("default") }),
+    z.object({ type: z.literal("promo") }),
     z.object({ type: z.literal("cabin"), cabin: z.enum(CABINS, { error: "required" }) }),
     z.object({ type: z.literal("label"), labels: labelsSchema }),
   ],
@@ -256,12 +243,6 @@ export const settingsSchema = z.object(
     disclaimerText: z
       .string({ error: "required" })
       .max(MAX_DISCLAIMER_LENGTH, { error: "tooLong" }),
-    minExtensionVersion: z.string({ error: "version" }).regex(VERSION_NUMBER, { error: "version" }),
-    // Empty is allowed: it means "no download link yet".
-    extensionDownloadUrl: z
-      .string({ error: "url" })
-      .refine((value) => value === "" || isHttpsUrl(value), { error: "url" }),
-    overlayMessage: z.string({ error: "required" }).max(MAX_OVERLAY_LENGTH, { error: "tooLong" }),
   },
   { error: "required" },
 ) satisfies z.ZodType<Settings>;

@@ -9,6 +9,7 @@ import { useState } from "react";
 import { ChipGroup } from "@/components/ui/chip-group";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { CABINS, type Airline, type PriceRule } from "@/core/types";
 import type { ValidationMessageKey } from "@/core/validation";
 import { useT } from "@/i18n";
@@ -69,6 +70,18 @@ export function PreviewCalculator({
         onValueChange={chooseCabin}
         options={CABINS.map((cabin) => ({ value: cabin, label: t.common.cabins[cabin] }))}
       />
+
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <div className="text-sm font-semibold">{texts.promo}</div>
+          <div className="text-sm text-fg-muted">{texts.promoHint}</div>
+        </div>
+        <Switch
+          checked={values.isPromo}
+          onCheckedChange={(isPromo) => changeValues({ isPromo })}
+          label={texts.promo}
+        />
+      </div>
 
       <div className="grid grid-cols-[repeat(auto-fit,minmax(96px,1fr))] gap-2">
         <Field label={texts.awardLabel}>

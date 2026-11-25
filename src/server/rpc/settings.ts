@@ -68,10 +68,7 @@ export const settingsApi: RpcArea<SettingsPort> = {
             save_options = ${next.saveOptions},
             retention_days = ${next.retentionDays},
             banner_text = ${next.bannerText},
-            disclaimer_text = ${next.disclaimerText},
-            min_extension_version = ${next.minExtensionVersion},
-            extension_download_url = ${next.extensionDownloadUrl},
-            overlay_message = ${next.overlayMessage}
+            disclaimer_text = ${next.disclaimerText}
           returning *
         `;
         return toSettings(row);

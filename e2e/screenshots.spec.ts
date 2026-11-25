@@ -16,7 +16,6 @@ const ROUTES = [
   "/manage/airlines",
   "/manage/pricing",
   "/manage/team",
-  "/manage/extension",
   "/manage/audit",
 ];
 

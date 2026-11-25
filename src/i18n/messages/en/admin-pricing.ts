@@ -2,7 +2,7 @@
 export const adminPricing = {
   title: "Points pricing",
   description:
-    "Cash price = miles × rate + taxes. The most specific rule wins: award label, then cabin, then the airline default.",
+    "Cash price = miles × rate + taxes. Promo awards (a lower member price) use the promo rate on the member miles; otherwise the most specific rule wins: award label, then cabin, then the airline default.",
 
   /** A rule in a few words: "United · Label contains Saver". */
   ruleName: "{airline} · {target}",
@@ -38,8 +38,12 @@ export const adminPricing = {
     airline: "Airline",
     appliesTo: "Applies to",
     appliesToDefault: "All awards",
+    appliesToPromo: "Promo awards",
     appliesToCabin: "A cabin",
     appliesToLabel: "An award label",
+    /** Shown under the "Applies to" chips when "Promo awards" is chosen. */
+    promoHint:
+      "Any award with a lower member price. Promo awards use this rate on the member miles, ahead of any cabin, label or default rule.",
     cabin: "Cabin",
     labels: "Award labels",
     labelsHint:
@@ -94,6 +98,9 @@ export const adminPricing = {
     cabin: "Cabin",
     awardLabel: "Award label",
     awardLabelPlaceholder: "e.g. Saver",
+    /** The "this is a promo award" toggle and its hint in the preview calculator. */
+    promo: "Promo award",
+    promoHint: "A lower member price is offered.",
     miles: "Miles",
     taxes: "Taxes",
     passengers: "Travellers",

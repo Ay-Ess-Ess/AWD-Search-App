@@ -142,7 +142,7 @@ async function startUnited(
       id, lineage_id, airline_id, match, rate_per_mile, add_taxes, rounding, currency,
       effective_from, superseded_at, created_by, created_at
     ) values (
-      ${rule.id}, ${rule.lineageId}, ${rule.airlineId}, ${JSON.stringify(rule.match)}::jsonb,
+      ${rule.id}, ${rule.lineageId}, ${rule.airlineId}, ${sql.json(rule.match as unknown as Parameters<typeof sql.json>[0])},
       ${rule.ratePerMile}, ${rule.addTaxes}, ${rule.rounding}, ${rule.currency},
       ${rule.effectiveFrom}, ${rule.supersededAt}, ${rule.createdBy}, ${rule.createdAt}
     )

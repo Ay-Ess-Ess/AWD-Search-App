@@ -1,4 +1,4 @@
-import type { CurrencyCode, PriceRule, RoundingStep } from "../types";
+import type { AwardOption, CurrencyCode, Id, PriceRule, RoundingStep } from "../types";
 import { selectRule, type RuleSubject } from "./select-rule";
 
 /**
@@ -144,4 +144,115 @@ export function priceOption(
   const rule = selectRule(rules, subject, at);
   if (rule === null) return { status: "no_rule" };
   return priceWithRule(input, rule);
+}
+
+/**
+ * True when an option shows a lower member/promo price (the "Cardmembers pay"
+ * price), which the "promo" pricing tier targets.
+ */
+export function isPromoOption(option: Pick<AwardOption, "memberMiles">): boolean {
+  return option.memberMiles !== undefined;
+}
+
+/**
+ * Prices one award option with an airline's rules. A promo option (one with a
+ * lower member price) is valued on the member miles and matched to the airline's
+ * promo rule; every other option is valued on its standard miles. This keeps the
+ * promo decision — which miles, which rule — in one place for every screen.
+ */
+export function priceAwardOption(
+  option: AwardOption,
+  airlineId: Id,
+  passengers: number,
+  rules: readonly PriceRule[],
+  at: Date,
+): CashPrice {
+  const promo = isPromoOption(option);
+  const input: PriceInput = {
+    miles: promo ? (option.memberMiles ?? option.miles) : option.miles,
+    taxes: option.taxes,
+    taxesCurrency: option.taxesCurrency,
+    passengers,
+  };
+  const subject: RuleSubject = {
+    airlineId,
+    cabin: option.cabin,
+    awardLabel: option.awardLabel,
+    isPromo: promo,
+  };
+  return priceOption(input, subject, rules, at);
+}
+
+/** One way to value an option: which miles, whether it is the promo, and the cash. */
+export interface AwardQuote {
+  isPromo: boolean;
+  /** The miles this quote is priced on. */
+  miles: number;
+  price: CashPrice;
+}
+
+/** An option valued both ways: the cheaper `best`, plus the other quote to compare against. */
+export interface AwardQuotes {
+  /** The cheaper quote — the price to sell at and show as the main one. */
+  best: AwardQuote;
+  /**
+   * The other quote, shown beside the main one so the price "with and without
+   * promo" is visible. Null for an option without a promo, or when only one
+   * side has a cash price (nothing to compare).
+   */
+  other: AwardQuote | null;
+}
+
+function quoteCashTotal(quote: AwardQuote): number | null {
+  return quote.price.status === "priced" ? quote.price.total : null;
+}
+
+/**
+ * Values an option both ways and makes the cheaper cash the main price. A promo
+ * is not always the better buy: its lower member miles can be outweighed by a
+ * higher promo rate. 80,000 × 0.018 (1,440) is dearer than 88,000 × 0.016
+ * (1,408), so the standard price wins there. An option with no member price has
+ * only its standard quote and no comparison.
+ */
+export function priceAwardQuotes(
+  option: AwardOption,
+  airlineId: Id,
+  passengers: number,
+  rules: readonly PriceRule[],
+  at: Date,
+): AwardQuotes {
+  const base = { taxes: option.taxes, taxesCurrency: option.taxesCurrency, passengers };
+  const standard: AwardQuote = {
+    isPromo: false,
+    miles: option.miles,
+    price: priceOption(
+      { ...base, miles: option.miles },
+      { airlineId, cabin: option.cabin, awardLabel: option.awardLabel, isPromo: false },
+      rules,
+      at,
+    ),
+  };
+  if (!isPromoOption(option)) return { best: standard, other: null };
+
+  const memberMiles = option.memberMiles ?? option.miles;
+  const promo: AwardQuote = {
+    isPromo: true,
+    miles: memberMiles,
+    price: priceOption(
+      { ...base, miles: memberMiles },
+      { airlineId, cabin: option.cabin, awardLabel: option.awardLabel, isPromo: true },
+      rules,
+      at,
+    ),
+  };
+
+  const standardCash = quoteCashTotal(standard);
+  const promoCash = quoteCashTotal(promo);
+  // The cheaper cash wins; a priced quote beats an unpriced one; a tie keeps the
+  // standard price. The comparison only shows when both sides have a cash price.
+  const promoWins = promoCash !== null && (standardCash === null || promoCash < standardCash);
+  const best = promoWins ? promo : standard;
+  const other = promoWins ? standard : promo;
+  const comparable = standardCash !== null && promoCash !== null;
+  return { best, other: comparable ? other : null };
 }

@@ -1,22 +1,26 @@
 "use client";
 
 /**
- * Admin → United accounts: the accounts the live search runs with. Admins
- * add an account by name and press "Sign in": its Chrome window opens on the
- * search computer, where a person signs in by hand once. They also see when
+ * Admin → United accounts: the accounts the live search runs with. Admins add
+ * an account with its United email and password in a pop-up; the worker signs
+ * it in and asks here for any one-time code United sends. They also see when
  * each window closes, which accounts United banned, and clear a ban after
- * checking the account. The list reloads by itself, quickly while a window
- * waits for someone to sign in.
+ * checking the account. The list reloads by itself, quickly while an account is
+ * signing in or waiting for a code.
  */
+import { Plus } from "lucide-react";
 import { useState } from "react";
 import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { useToast } from "@/components/ui/toast";
+import { hasLiveSearch, type AwardAccount } from "@/core/award-search";
 import { formatRelativeTime } from "@/core/format";
 import type { Id } from "@/core/types";
 import {
+  useAirlines,
   useClearAccountBan,
   useCloseAccountWindow,
   useLiveSearchStatus,
@@ -29,7 +33,8 @@ import { fill, useT } from "@/i18n";
 import { useNow } from "@/lib/use-now";
 import { useReportError } from "@/lib/use-report-error";
 import { AccountRow, type AccountRequest } from "./account-row";
-import { AddAccountForm } from "./add-account-form";
+import { AddAccountDialog } from "./add-account-dialog";
+import { CredentialsDialog } from "./credentials-dialog";
 
 type ConfirmRequest = Extract<AccountRequest, { kind: "clear_ban" | "remove" }>;
 
@@ -42,6 +47,7 @@ export function AccountsScreen() {
   const toast = useToast();
   const reportError = useReportError();
   const status = useLiveSearchStatus();
+  const airlines = useAirlines();
   const openSignIn = useOpenAccountSignIn();
   const closeWindow = useCloseAccountWindow();
   const clearBan = useClearAccountBan();
@@ -49,9 +55,24 @@ export function AccountsScreen() {
 
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [credentialsFor, setCredentialsFor] = useState<AwardAccount | null>(null);
+  const [credentialsOpen, setCredentialsOpen] = useState(false);
+  const [codeFor, setCodeFor] = useState<AwardAccount | null>(null);
+  const [codeOpen, setCodeOpen] = useState(false);
   const [working, setWorking] = useState<Id | null>(null);
 
   function handleAsk(request: AccountRequest) {
+    if (request.kind === "credentials") {
+      setCredentialsFor(request.account);
+      setCredentialsOpen(true);
+      return;
+    }
+    if (request.kind === "enter_code") {
+      setCodeFor(request.account);
+      setCodeOpen(true);
+      return;
+    }
     if (request.kind === "sign_in" || request.kind === "close_window") {
       const { account } = request;
       const mutation = request.kind === "sign_in" ? openSignIn : closeWindow;
@@ -111,20 +132,52 @@ export function AccountsScreen() {
     if (accounts.length === 0) {
       return <EmptyState title={texts.empty.title} description={texts.empty.body} />;
     }
+
+    // Group by airline, keeping the order the accounts came in.
+    const groups: { code: string; accounts: AwardAccount[] }[] = [];
+    for (const account of accounts) {
+      const group = groups.find((entry) => entry.code === account.airlineCode);
+      if (group) group.accounts.push(account);
+      else groups.push({ code: account.airlineCode, accounts: [account] });
+    }
+
     return (
-      <ul aria-label={texts.list} className="[&>li:first-child]:border-t-0">
-        {accounts.map((account) => (
-          <AccountRow
-            key={account.id}
-            account={account}
-            dailyLimit={dailyLimit}
-            now={now}
-            busy={working === account.id}
-            onAsk={handleAsk}
-          />
-        ))}
-      </ul>
+      <div className="divide-y divide-border">
+        {groups.map((group) => {
+          const live = hasLiveSearch(group.code);
+          const name = airlineNameOf(group.code);
+          return (
+            <section key={group.code} aria-label={fill(texts.airlineGroup, { airline: name })}>
+              <div className="flex flex-wrap items-baseline gap-x-2 bg-sunken px-4 py-2">
+                <h2 className="text-sm font-extrabold">{name}</h2>
+                {!live ? (
+                  <p className="text-xs text-fg-muted">
+                    {fill(texts.noLiveSearch, { airline: name })}
+                  </p>
+                ) : null}
+              </div>
+              <ul aria-label={texts.list} className="[&>li:first-child]:border-t-0">
+                {group.accounts.map((account) => (
+                  <AccountRow
+                    key={account.id}
+                    account={account}
+                    dailyLimit={dailyLimit}
+                    liveSearch={live}
+                    now={now}
+                    busy={working === account.id}
+                    onAsk={handleAsk}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
     );
+  }
+
+  function airlineNameOf(code: string): string {
+    return (airlines.data ?? []).find((airline) => airline.code === code)?.name ?? code;
   }
 
   const machineBlock = status.data?.online ? status.data.worker.machineBlock : null;
@@ -151,7 +204,14 @@ export function AccountsScreen() {
         </Banner>
       ) : null}
 
-      {status.data?.online ? <AddAccountForm /> : null}
+      {status.data?.online ? (
+        <div className="flex justify-end">
+          <Button variant="primary" className="min-h-11" onClick={() => setAddOpen(true)}>
+            <Plus className="size-[18px]" aria-hidden="true" />
+            {texts.form.add}
+          </Button>
+        </div>
+      ) : null}
 
       <div className="overflow-hidden rounded-lg border border-border bg-surface">
         {renderBody()}
@@ -168,6 +228,20 @@ export function AccountsScreen() {
           busy={removeAccount.isPending || clearBan.isPending}
           onConfirm={handleConfirm}
         />
+      ) : null}
+
+      <AddAccountDialog open={addOpen} onOpenChange={setAddOpen} />
+
+      {credentialsFor !== null ? (
+        <CredentialsDialog
+          account={credentialsFor}
+          open={credentialsOpen}
+          onOpenChange={setCredentialsOpen}
+        />
+      ) : null}
+
+      {codeFor !== null ? (
+        <AddAccountDialog open={codeOpen} onOpenChange={setCodeOpen} existingAccount={codeFor} />
       ) : null}
     </>
   );

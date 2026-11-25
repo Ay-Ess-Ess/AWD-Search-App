@@ -6,6 +6,8 @@ export function describeMatch(t: Messages, match: RuleMatch): string {
   switch (match.type) {
     case "default":
       return t.pricing.match.default;
+    case "promo":
+      return t.pricing.match.promo;
     case "cabin":
       return fill(t.pricing.match.cabin, { cabin: t.common.cabins[match.cabin] });
     case "label":

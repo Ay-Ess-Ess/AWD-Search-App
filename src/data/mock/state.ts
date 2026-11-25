@@ -6,7 +6,6 @@
 import type {
   Airline,
   AuditEntry,
-  ExtensionStatus,
   Id,
   PriceRule,
   SavedOption,
@@ -20,7 +19,7 @@ import type {
  * changes in a way old saved data cannot follow. Saved data with another
  * version is thrown away and replaced by a fresh seed.
  */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface MockState {
   schemaVersion: number;
@@ -36,6 +35,4 @@ export interface MockState {
   settings: Settings;
   /** Kept newest first. */
   audit: AuditEntry[];
-  /** What the demo pretends the browser extension reports (before the version check). */
-  extension: ExtensionStatus;
 }

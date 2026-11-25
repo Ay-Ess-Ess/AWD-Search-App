@@ -24,9 +24,8 @@ export const common = {
     airlines: "Airlines",
     pricing: "Points pricing",
     team: "Team",
-    extension: "Extension",
     audit: "Audit log",
-    accounts: "United accounts",
+    accounts: "Accounts",
   },
 
   adminAccess: {
@@ -190,13 +189,6 @@ export const common = {
       "This site runs on demo data stored in this browser. Nothing is read from an airline yet.",
     controls: "Demo controls",
     role: "View as",
-    extension: "Extension state",
-    extensionStates: {
-      ready: "Ready",
-      signed_out: "Signed out",
-      outdated: "Outdated",
-      not_installed: "Not installed",
-    },
     reset: "Reset demo data",
     resetDone: "Demo data was reset.",
   },

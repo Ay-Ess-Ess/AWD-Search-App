@@ -19,6 +19,7 @@ import { cn } from "@/lib/cn";
 const STATE_TONES: Record<AwardAccountState, StatusTone> = {
   needs_sign_in: "warning",
   signing_in: "warning",
+  awaiting_code: "warning",
   ready: "success",
   banned: "danger",
 };
@@ -26,23 +27,29 @@ const STATE_TONES: Record<AwardAccountState, StatusTone> = {
 const STATE_TEXT_CLASSES: Record<AwardAccountState, string> = {
   needs_sign_in: "text-warning",
   signing_in: "text-warning",
+  awaiting_code: "text-warning",
   ready: "text-success",
   banned: "text-danger",
 };
 
 export type AccountRequest =
   | { kind: "sign_in"; account: AwardAccount }
+  | { kind: "enter_code"; account: AwardAccount }
   | { kind: "close_window"; account: AwardAccount }
   | { kind: "clear_ban"; account: AwardAccount }
+  | { kind: "credentials"; account: AwardAccount }
   | { kind: "remove"; account: AwardAccount };
 
 function StateDetails({
   account,
   dailyLimit,
+  liveSearch,
   now,
 }: {
   account: AwardAccount;
   dailyLimit: number;
+  /** False for an airline without live search: it cannot sign in, so no hints. */
+  liveSearch: boolean;
   now: Date;
 }) {
   const t = useT();
@@ -50,6 +57,12 @@ function StateDetails({
   const said = account.signInMessage ? (
     <p className="text-fg-muted">{fill(texts.unitedSaid, { message: account.signInMessage })}</p>
   ) : null;
+
+  // An airline without live search only ever shows its saved sign-in; the group
+  // header explains why there is no "Sign in".
+  if (!liveSearch && account.state !== "banned") {
+    return said ? <div className="mt-1 space-y-0.5 text-sm">{said}</div> : null;
+  }
 
   switch (account.state) {
     case "banned":
@@ -70,6 +83,7 @@ function StateDetails({
       );
     case "needs_sign_in":
     case "signing_in":
+    case "awaiting_code":
       return (
         <div className="mt-1 space-y-0.5 text-sm">
           <p className="text-fg-muted">{texts.hints[account.state]}</p>
@@ -94,12 +108,15 @@ function StateDetails({
 export function AccountRow({
   account,
   dailyLimit,
+  liveSearch,
   now,
   busy,
   onAsk,
 }: {
   account: AwardAccount;
   dailyLimit: number;
+  /** False when the account's airline has no live search yet (no sign-in, no searching). */
+  liveSearch: boolean;
   now: Date;
   /** True while a request about this account is running. */
   busy: boolean;
@@ -125,7 +142,12 @@ export function AccountRow({
             {stateText}
           </span>
         </div>
-        <StateDetails account={account} dailyLimit={dailyLimit} now={now} />
+        <StateDetails account={account} dailyLimit={dailyLimit} liveSearch={liveSearch} now={now} />
+        {account.credentialEmail ? (
+          <p className="mt-1 text-sm text-fg-muted">
+            {fill(texts.credentials.on, { email: account.credentialEmail })}
+          </p>
+        ) : null}
       </div>
 
       <div className="ml-auto flex flex-wrap items-center gap-1.5">
@@ -138,6 +160,17 @@ export function AccountRow({
             onClick={() => onAsk({ kind: "clear_ban", account })}
           >
             {texts.clearBan}
+          </Button>
+        ) : !liveSearch ? null : account.state === "awaiting_code" ? (
+          <Button
+            size="sm"
+            variant="primary"
+            className="min-h-10"
+            aria-label={fill(texts.code.enterFor, { label: account.label })}
+            disabled={busy}
+            onClick={() => onAsk({ kind: "enter_code", account })}
+          >
+            {texts.code.enter}
           </Button>
         ) : (
           <Button
@@ -152,6 +185,21 @@ export function AccountRow({
             {texts.signIn}
           </Button>
         )}
+        {!isBanned ? (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="min-h-10"
+            aria-label={fill(
+              account.credentialEmail ? texts.credentials.editFor : texts.credentials.addFor,
+              { label: account.label },
+            )}
+            disabled={busy || account.state === "signing_in" || account.state === "awaiting_code"}
+            onClick={() => onAsk({ kind: "credentials", account })}
+          >
+            {account.credentialEmail ? texts.credentials.edit : texts.credentials.add}
+          </Button>
+        ) : null}
         {account.windowClosesAt !== null && account.state === "ready" ? (
           <Button
             size="sm"
@@ -166,7 +214,7 @@ export function AccountRow({
         <IconButton
           variant="secondary"
           label={fill(texts.removeFor, { label: account.label })}
-          disabled={busy || account.state === "signing_in"}
+          disabled={busy || account.state === "signing_in" || account.state === "awaiting_code"}
           onClick={() => onAsk({ kind: "remove", account })}
           className="not-disabled:hover:border-danger not-disabled:hover:text-danger"
         >

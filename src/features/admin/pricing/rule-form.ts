@@ -31,7 +31,7 @@ import { fieldErrors, priceRuleDraftSchema, type ValidationMessageKey } from "@/
 export const RULE_CURRENCIES: readonly CurrencyCode[] = ["USD", "EUR", "GBP", "CAD"];
 
 /** The order of the "Applies to" choices. */
-export const RULE_MATCH_TYPES: readonly RuleMatchType[] = ["default", "cabin", "label"];
+export const RULE_MATCH_TYPES: readonly RuleMatchType[] = ["default", "promo", "cabin", "label"];
 
 /** The example under the fields prices this option. */
 export const EXAMPLE_MILES = 10_000;
@@ -198,6 +198,7 @@ export function initialRuleFormValues(
 // ---------------------------------------------------------------------------
 
 function matchFromValues(values: RuleFormValues): RuleMatch {
+  if (values.matchType === "promo") return { type: "promo" };
   if (values.matchType === "cabin") return { type: "cabin", cabin: values.cabin };
   if (values.matchType === "label") {
     // Text that is still in the box counts too: people expect "type, then Save" to work.

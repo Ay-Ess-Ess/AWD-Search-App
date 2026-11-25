@@ -67,6 +67,7 @@ export function currentRules(rules: readonly PriceRule[], at: Date): PriceRule[]
 /** Two matches are the same target when they would compete for the same options. */
 export function sameMatch(a: RuleMatch, b: RuleMatch): boolean {
   if (a.type === "default" && b.type === "default") return true;
+  if (a.type === "promo" && b.type === "promo") return true;
   if (a.type === "cabin" && b.type === "cabin") return a.cabin === b.cabin;
   if (a.type === "label" && b.type === "label") {
     const left = a.labels.map(normalizeLabel).sort();

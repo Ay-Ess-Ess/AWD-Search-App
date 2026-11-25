@@ -15,7 +15,6 @@ export const ROUTES = {
   managePricing: "/manage/pricing",
   manageSearches: "/manage/searches",
   manageTeam: "/manage/team",
-  manageExtension: "/manage/extension",
   manageAudit: "/manage/audit",
   manageAccounts: "/manage/accounts",
 } as const satisfies Record<string, Route>;

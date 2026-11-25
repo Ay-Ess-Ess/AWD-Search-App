@@ -1,15 +1,16 @@
 /**
  * The order of the rows in the rules table: by airline name, and inside an
- * airline from the most specific rule to the least specific one (award
- * labels, then cabins, then the default), which is also the order in which
- * the rules are tried when an option is priced.
+ * airline in the order the rules are tried when an option is priced — promo
+ * awards first, then the most specific of the rest (award labels, then cabins,
+ * then the default).
  */
 import { CABINS, type Id, type PriceRule, type RuleMatch, type RuleMatchType } from "@/core/types";
 
 const MATCH_TYPE_ORDER: Record<RuleMatchType, number> = {
-  label: 0,
-  cabin: 1,
-  default: 2,
+  promo: 0,
+  label: 1,
+  cabin: 2,
+  default: 3,
 };
 
 /** Orders two rules of the same kind: cabins as on the search form, labels by their text. */

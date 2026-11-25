@@ -1,5 +1,5 @@
 /**
- * Invents the award options the browser extension "reads" from an airline's
+ * Invents the award options the reader "reads" from an airline's
  * results page in the demo. The options are made up, but they follow the
  * patterns of a real page and are always the same for the same search.
  */
@@ -8,6 +8,7 @@ import {
   type AirportCode,
   type AwardOption,
   type Cabin,
+  type FlightSegment,
   type Search,
   type TripLeg,
 } from "@/core/types";
@@ -81,9 +82,101 @@ function flightNumber(dice: Dice, prefix: string): string {
   return `${prefix} ${100 + dice.roll(1900)}`;
 }
 
+/** Aircraft the demo flies, as a code and the name United shows beside it. */
+const EQUIPMENT: readonly { code: string; name: string }[] = [
+  { code: "739", name: "Boeing 737-900" },
+  { code: "788", name: "Boeing 787-8 Dreamliner" },
+  { code: "77W", name: "Boeing 777-300ER" },
+  { code: "321", name: "Airbus A321neo" },
+  { code: "223", name: "Airbus A220-300" },
+];
+
+/** A plausible award booking class (RBD) for each cabin. */
+const AWARD_CLASS: Record<Cabin, string> = {
+  economy: "X",
+  premium_economy: "O",
+  business: "I",
+  first: "O",
+};
+
+/** Splits a "UA 110" label into its carrier and number. */
+function splitFlight(label: string): { carrier: string; number: string } {
+  const [carrier = "UA", number = ""] = label.split(" ");
+  return { carrier, number };
+}
+
 /** Every third option connects through a hub, so each capture has at least one such trip. */
 function hasOneStop(index: number): boolean {
   return index % 3 === 2;
+}
+
+/** Splits a route into its flown segments, with times, aircraft and award class. */
+function buildSegments(
+  dice: Dice,
+  leg: TripLeg,
+  cabin: Cabin,
+  departsAt: string,
+  arrivesAt: string,
+  travelMinutes: number,
+  stopAirports: readonly AirportCode[],
+  flightNumbers: readonly string[],
+): FlightSegment[] {
+  const bookingClass = AWARD_CLASS[cabin];
+  const first = splitFlight(flightNumbers[0]);
+  if (stopAirports.length === 0) {
+    const aircraft = pick(dice, EQUIPMENT);
+    return [
+      {
+        carrier: first.carrier,
+        flightNumber: first.number,
+        bookingClass,
+        origin: leg.origin,
+        destination: leg.destination,
+        departsAt,
+        arrivesAt,
+        equipment: aircraft.code,
+        equipmentName: aircraft.name,
+        travelMinutes,
+      },
+    ];
+  }
+
+  const stop = stopAirports[0];
+  const layover = 55 + 5 * dice.roll(12);
+  const air = Math.max(90, travelMinutes - layover);
+  const airFirst = Math.max(45, Math.round(air / 2));
+  const airSecond = Math.max(45, air - airFirst);
+  const reachStop = addMinutes(departsAt, airFirst);
+  const leaveStop = addMinutes(reachStop, layover);
+  const second = splitFlight(flightNumbers[1] ?? flightNumbers[0]);
+  const aircraftOne = pick(dice, EQUIPMENT);
+  const aircraftTwo = pick(dice, EQUIPMENT);
+  return [
+    {
+      carrier: first.carrier,
+      flightNumber: first.number,
+      bookingClass,
+      origin: leg.origin,
+      destination: stop,
+      departsAt,
+      arrivesAt: reachStop,
+      equipment: aircraftOne.code,
+      equipmentName: aircraftOne.name,
+      travelMinutes: airFirst,
+    },
+    {
+      carrier: second.carrier,
+      flightNumber: second.number,
+      bookingClass,
+      origin: stop,
+      destination: leg.destination,
+      departsAt: leaveStop,
+      arrivesAt,
+      equipment: aircraftTwo.code,
+      equipmentName: aircraftTwo.name,
+      travelMinutes: airSecond,
+    },
+  ];
 }
 
 function buildOption(
@@ -117,22 +210,47 @@ function buildOption(
     travelMinutes += 120 + 5 * dice.roll(25);
   }
 
+  const arrivesAt = addMinutes(departsAt, travelMinutes);
+  const miles = milesFor(dice, cabin, isSaver);
+  const segments = buildSegments(
+    dice,
+    leg,
+    cabin,
+    departsAt,
+    arrivesAt,
+    travelMinutes,
+    stopAirports,
+    flightNumbers,
+  );
+
+  // Economy and premium awards now and then carry a cheaper "members pay" promo.
+  const wantsPromo = (cabin === "economy" || cabin === "premium_economy") && dice.roll(3) === 0;
+  const memberMiles = wantsPromo
+    ? Math.max(MILES_STEP, Math.round((miles * 0.88) / MILES_STEP) * MILES_STEP)
+    : miles;
+  const promo =
+    memberMiles < miles
+      ? { memberMiles, promoSavingsPercent: Math.round(((miles - memberMiles) / miles) * 100) }
+      : {};
+
   return {
     origin: leg.origin,
     destination: leg.destination,
     departsAt,
-    arrivesAt: addMinutes(departsAt, travelMinutes),
+    arrivesAt,
     stops: stopAirports.length,
     stopAirports,
     flightNumbers,
     operatingAirlines,
     cabin,
     awardLabel: isSaver ? profile.saverLabel : null,
-    miles: milesFor(dice, cabin, isSaver),
+    miles,
+    ...promo,
     taxes: profile.taxes,
     taxesCurrency: "USD",
     // Airlines show "seats left" only now and then, when few remain.
     seatsLeft: dice.roll(4) === 0 ? 1 + dice.roll(8) : null,
+    segments,
   };
 }
 

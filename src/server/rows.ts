@@ -183,9 +183,6 @@ export interface SettingsRow {
   retention_days: number;
   banner_text: string;
   disclaimer_text: string;
-  min_extension_version: string;
-  extension_download_url: string;
-  overlay_message: string;
 }
 
 export function toSettings(row: SettingsRow): Settings {
@@ -194,9 +191,6 @@ export function toSettings(row: SettingsRow): Settings {
     retentionDays: row.retention_days,
     bannerText: row.banner_text,
     disclaimerText: row.disclaimer_text,
-    minExtensionVersion: row.min_extension_version,
-    extensionDownloadUrl: row.extension_download_url,
-    overlayMessage: row.overlay_message,
   };
 }
 

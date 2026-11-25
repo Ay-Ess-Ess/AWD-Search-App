@@ -4,11 +4,14 @@
  * Everything here is a pure function: the airport list is passed in, nothing
  * is loaded or remembered between calls (apart from a small speed-up cache).
  */
+import { metroAirport, metroForQuery } from "./metros";
 import { toSearchText, toSearchWords } from "./normalize";
 import type { Airport } from "./types";
 
 /** How well an airport matches the query. A lower number is a better match. */
 const RANK_EXACT_CODE = 0;
+/** A metro code ("NYC") naming this airport's city: just after a real code match. */
+const RANK_METRO = 0.5;
 const RANK_CODE_PREFIX = 1;
 const RANK_CITY_PREFIX = 2;
 const RANK_WORD_PREFIX = 3;
@@ -117,15 +120,31 @@ export function searchAirports(
   if (queryWords.length === 0 || limit <= 0) return [];
   const queryText = queryWords.join(" ");
 
+  // The city a query points at by code ("NYC") or by name ("New York"). Its
+  // airports are gathered together even when some, like Newark for New York,
+  // match neither the typed city nor the code on their own.
+  const metro = metroForQuery(queryText);
+  const metroCodes = metro?.airports ?? null;
+
   const matches: RankedAirport[] = [];
   for (const airport of airports) {
     const keys = searchKeysOf(airport);
-    const rank = matchRank(keys, queryText, queryWords);
+    let rank = matchRank(keys, queryText, queryWords);
+    // A query that names a city means the person wants that city's airports, so
+    // they lead even over a weaker match somewhere else ("chi" → Chicago, not
+    // Chiang Mai) and are grouped together. An exact code match (rank 0) wins.
+    if (metroCodes?.includes(airport.code)) rank = Math.min(rank ?? RANK_METRO, RANK_METRO);
     if (rank !== null) matches.push({ airport, keys, rank });
   }
 
   matches.sort(compareRanked);
-  return matches.slice(0, limit).map((match) => match.airport);
+  const ranked = matches.map((match) => match.airport);
+
+  // An "all airports" row leads the city's group, the way United's own list
+  // offers the whole city before its single airports.
+  const allAirports = metro ? metroAirport(metro.code) : null;
+  const result = allAirports ? [allAirports, ...ranked] : ranked;
+  return result.slice(0, limit);
 }
 
 /** Looks up one airport by its code ("ewr" and "EWR" both work), or returns null. */
@@ -135,9 +154,10 @@ export function findAirport(airports: readonly Airport[], code: string): Airport
   return airports.find((airport) => airport.code.toUpperCase() === wanted) ?? null;
 }
 
-/** The short text shown for a chosen airport: "Newark (EWR)". */
+/** The short text shown for a chosen airport: "Newark (EWR)", or "New York (all airports)". */
 export function airportLabel(airport: Airport): string {
   // A few airports have no city in the source data. The name is the next best thing.
   const place = airport.city.trim() === "" ? airport.name : airport.city;
+  if (airport.allAirports) return `${place} (all airports)`;
   return `${place} (${airport.code})`;
 }

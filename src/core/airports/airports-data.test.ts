@@ -99,10 +99,15 @@ describe("the generated airport list", () => {
   it("is searchable without accents", () => {
     expect(searchAirports(airports, "chisinau").map((airport) => airport.code)).toContain("KIV");
     expect(searchAirports(airports, "zurich")[0]?.code).toBe("ZRH");
+  });
 
+  it("groups a metro city's airports when its name is typed", () => {
     const newYork = searchAirports(airports, "new york").map((airport) => airport.code);
+    // The city's all-airports row (NYC) leads, then its airports grouped
+    // together — Newark (EWR) included, though "york" is nowhere in "Newark".
+    expect(newYork[0]).toBe("NYC");
     expect(newYork).toContain("JFK");
     expect(newYork).toContain("LGA");
-    expect(newYork).not.toContain("EWR");
+    expect(newYork).toContain("EWR");
   });
 });

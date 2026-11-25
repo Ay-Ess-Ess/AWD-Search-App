@@ -25,6 +25,12 @@ const UNITED_NAME = "United";
 const DEFAULT_RATE = 0.016;
 const SAVER_RATE_AT_FIRST = 0.017;
 const SAVER_RATE_NOW = 0.018;
+/**
+ * A promo (cardmember) award sells at a higher rate per mile than a standard
+ * one, so the lower member miles do not always win on cash: a deep discount
+ * still beats it, a shallow one does not. That is why both prices are shown.
+ */
+const PROMO_RATE = 0.02;
 
 const RULES_CREATED_DAYS_AGO = 30;
 const SAVER_RATE_CHANGED_DAYS_AGO = 5;
@@ -35,9 +41,6 @@ const SEED_SETTINGS: Settings = {
   bannerText: "",
   disclaimerText:
     "Milepost is a private viewing tool. It is not affiliated with any airline and does not book tickets.",
-  minExtensionVersion: "1.0.0",
-  extensionDownloadUrl: "",
-  overlayMessage: "",
 };
 
 function buildUsers(now: Date, newId: () => Id): User[] {
@@ -109,6 +112,7 @@ function buildRulesWithHistory(
   const createdAt = new Date(daysAgo(now, RULES_CREATED_DAYS_AGO));
   // Two minutes apart, so the history has a clear order.
   const saverCreatedAt = new Date(createdAt.getTime() + 2 * MS_PER_MINUTE);
+  const promoCreatedAt = new Date(createdAt.getTime() + 4 * MS_PER_MINUTE);
   const saverChangedAt = new Date(daysAgo(now, SAVER_RATE_CHANGED_DAYS_AGO));
 
   const at = (moment: Date): RuleChangeContext => ({ now: moment, userId: ownerId, newId });
@@ -126,11 +130,17 @@ function buildRulesWithHistory(
     match: { type: "label", labels: ["Saver"] },
     ratePerMile: SAVER_RATE_AT_FIRST,
   };
+  const promoDraft: PriceRuleDraft = {
+    ...defaultDraft,
+    match: { type: "promo" },
+    ratePerMile: PROMO_RATE,
+  };
 
   const withDefault = createRule([], defaultDraft, at(createdAt));
   const withSaver = createRule(withDefault.rules, saverDraft, at(saverCreatedAt));
+  const withPromo = createRule(withSaver.rules, promoDraft, at(promoCreatedAt));
   const withNewRate = reviseRule(
-    withSaver.rules,
+    withPromo.rules,
     withSaver.created.lineageId,
     { ...saverDraft, ratePerMile: SAVER_RATE_NOW },
     at(saverChangedAt),
@@ -138,6 +148,7 @@ function buildRulesWithHistory(
 
   const defaultTarget = ruleTarget(UNITED_NAME, withDefault.created.match);
   const saverTarget = ruleTarget(UNITED_NAME, withSaver.created.match);
+  const promoTarget = ruleTarget(UNITED_NAME, withPromo.created.match);
 
   // Newest first, like the rest of the audit log.
   const audit: AuditEntry[] = [
@@ -149,6 +160,15 @@ function buildRulesWithHistory(
       oldValue: ruleValues(withNewRate.previous),
       newValue: ruleValues(withNewRate.created),
       createdAt: saverChangedAt.toISOString(),
+    },
+    {
+      id: newId(),
+      userId: ownerId,
+      action: "rule.created",
+      target: promoTarget,
+      oldValue: null,
+      newValue: ruleValues(withPromo.created),
+      createdAt: promoCreatedAt.toISOString(),
     },
     {
       id: newId(),
@@ -207,6 +227,5 @@ export function buildSeed(now: Date, newId: () => Id): MockState {
     options,
     settings: { ...SEED_SETTINGS },
     audit: [...ruleAudit, inviteEntry],
-    extension: { state: "ready", version: "1.0.0" },
   };
 }

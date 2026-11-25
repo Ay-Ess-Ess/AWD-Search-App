@@ -8,9 +8,17 @@
  */
 import type { ReactNode } from "react";
 import { Combobox } from "@/components/ui/combobox";
-import { airportLabel, findAirport, searchAirports, type Airport } from "@/core/airports";
+import {
+  airportLabel,
+  findAirport,
+  metroAirport,
+  metroForQuery,
+  searchAirports,
+  type Airport,
+} from "@/core/airports";
 import { formatCountry } from "@/core/format";
 import { plural, useT } from "@/i18n";
+import { cn } from "@/lib/cn";
 import type { AirportChoice } from "./trip-form-state";
 
 /** Three letters and nothing else, e.g. "ewr" or "EWR". */
@@ -23,9 +31,22 @@ function airportKey(airport: Airport): string {
   return airport.code;
 }
 
-/** One suggestion row: code tile, "City, Country", the airport name and a tag on the right. */
-function AirportOption({ airport, tag }: { airport: Airport; tag: string }) {
+/**
+ * One suggestion row: code tile, "City, Country", and a second line — the
+ * airport name, or "All airports" for a city's "all airports" row (NYC …) —
+ * plus a tag on the right.
+ */
+function AirportOption({
+  airport,
+  tag,
+  allAirportsLabel,
+}: {
+  airport: Airport;
+  tag: string;
+  allAirportsLabel: string;
+}) {
   const place = airport.city.trim() === "" ? airport.name : airport.city;
+  const secondLine = airport.allAirports ? allAirportsLabel : airport.name;
   return (
     <span className="grid min-h-10 grid-cols-[50px_minmax(0,1fr)_auto] items-center gap-3">
       <span className="grid h-10 w-[50px] place-items-center rounded-lg border border-border bg-bg font-mono text-[0.875rem] font-bold group-data-highlighted:border-accent group-data-highlighted:bg-accent group-data-highlighted:text-on-accent">
@@ -36,7 +57,14 @@ function AirportOption({ airport, tag }: { airport: Airport; tag: string }) {
           {place}
           <span className="font-medium text-fg-muted">, {formatCountry(airport.country)}</span>
         </span>
-        <span className="block truncate text-sm text-fg-muted">{airport.name}</span>
+        <span
+          className={cn(
+            "block truncate text-sm",
+            airport.allAirports ? "font-semibold text-accent" : "text-fg-muted",
+          )}
+        >
+          {secondLine}
+        </span>
       </span>
       <span className="text-xs font-bold text-fg-muted">{tag}</span>
     </span>
@@ -81,6 +109,9 @@ export function AirportField({
 }: AirportFieldProps) {
   const t = useT();
   const matches = searchAirports(airports, choice.text, SUGGESTION_LIMIT);
+  // The city a typed query names (New York, London …): its airports are listed
+  // together under one header, led by the "all airports" row.
+  const metro = metroForQuery(choice.text);
 
   /**
    * People who know the code type "EWR" and press Tab without opening the
@@ -92,7 +123,8 @@ export function AirportField({
     const typed = choice.text.trim();
     if (!AIRPORT_CODE.test(typed)) return;
 
-    const airport = findAirport(airports, typed);
+    // A city code ("NYC") picks its "all airports" choice, like an airport code.
+    const airport = findAirport(airports, typed) ?? metroAirport(typed);
     if (airport !== null && airport.code !== otherAirport?.code) onAirportChange(airport);
   }
 
@@ -100,6 +132,11 @@ export function AirportField({
     if (airport.code === otherAirport?.code) return otherTag;
     if (airport.code === choice.airport?.code) return t.search.form.tagSelected;
     return "";
+  }
+
+  /** The city header above the "all airports" row that leads a city's group. */
+  function groupLabelOf(airport: Airport): string | undefined {
+    return metro !== null && airport.allAirports === true ? metro.city : undefined;
   }
 
   return (
@@ -118,8 +155,15 @@ export function AirportField({
         onQueryChange={onTextChange}
         itemKey={airportKey}
         itemLabel={airportLabel}
-        renderItem={(airport) => <AirportOption airport={airport} tag={tagOf(airport)} />}
+        renderItem={(airport) => (
+          <AirportOption
+            airport={airport}
+            tag={tagOf(airport)}
+            allAirportsLabel={t.search.form.allAirports}
+          />
+        )}
         isItemDisabled={(airport) => airport.code === otherAirport?.code}
+        groupLabel={groupLabelOf}
         placeholder={t.search.form.airportPlaceholder}
         emptyText={t.search.form.noAirports}
         emptyHint={t.search.form.noAirportsHint}

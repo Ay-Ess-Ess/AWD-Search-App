@@ -5,8 +5,7 @@
  * airline: "Search United →" runs the airline's award search live on our
  * search computer and shows the results under the form; an airline without
  * live search opens its own site in a new tab ("Search on … →"). On the left,
- * for live search, a short note and a quiet link to the airline's own site;
- * otherwise the state of the browser extension.
+ * for live search, a short note and a quiet link to the airline's own site.
  */
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -15,7 +14,6 @@ import { hasLiveSearch } from "@/core/award-search";
 import type { Airline, SearchQuery } from "@/core/types";
 import { useAirlines } from "@/data/hooks";
 import { useCan } from "@/features/auth/auth-provider";
-import { ExtensionNotice } from "@/features/shared/extension-notice";
 import { LoadError } from "@/features/shell/load-error";
 import { fill, useT } from "@/i18n";
 import { ROUTES } from "@/lib/routes";
@@ -113,9 +111,7 @@ export function AirlineButtons({
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5">
       <div className="min-w-0 flex-[1_1_320px]">
-        {live === undefined ? (
-          <ExtensionNotice showWhenReady />
-        ) : (
+        {live !== undefined ? (
           <p className="text-sm text-fg-muted">
             {fill(t.search.live.note, { airline: live.airline.name })}{" "}
             <AirlineSearchLink
@@ -130,7 +126,7 @@ export function AirlineButtons({
               {fill(t.search.live.openSite, { airline: live.airline.name })}
             </AirlineSearchLink>
           </p>
-        )}
+        ) : null}
       </div>
       <div className="ml-auto flex flex-[1_1_220px] flex-wrap justify-end gap-2">
         {renderButtons()}

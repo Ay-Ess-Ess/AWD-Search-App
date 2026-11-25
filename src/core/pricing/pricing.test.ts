@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { PriceRule, RuleMatch } from "../types";
-import { priceOption, priceWithRule, formatRate, type PriceInput } from "./compute-cash";
+import type { AwardOption, PriceRule, RuleMatch } from "../types";
+import {
+  formatRate,
+  isPromoOption,
+  priceAwardOption,
+  priceAwardQuotes,
+  priceOption,
+  priceWithRule,
+  type PriceInput,
+} from "./compute-cash";
 import { isRuleActive, selectRule, type RuleSubject } from "./select-rule";
 
 const NOW = new Date("2026-11-13T12:00:00.000Z");
@@ -35,7 +43,7 @@ function input(overrides: Partial<PriceInput> = {}): PriceInput {
 }
 
 function subject(overrides: Partial<RuleSubject> = {}): RuleSubject {
-  return { airlineId: "united", cabin: "economy", awardLabel: null, ...overrides };
+  return { airlineId: "united", cabin: "economy", awardLabel: null, isPromo: false, ...overrides };
 }
 
 describe("the two examples from the plan", () => {
@@ -257,5 +265,130 @@ describe("selectRule", () => {
     const other = rule({ airlineId: "delta", ratePerMile: 0.012 });
     expect(selectRule([other], subject(), NOW)).toBeNull();
     expect(priceOption(input(), subject(), [other], NOW)).toEqual({ status: "no_rule" });
+  });
+});
+
+describe("the promo tier", () => {
+  const unitedPromo = rule({ match: { type: "promo" }, ratePerMile: 0.019 });
+
+  it("prices a promo option with the promo rule, ahead of label, cabin and default", () => {
+    const cabinRule = rule({ match: { type: "cabin", cabin: "business" }, ratePerMile: 0.017 });
+    const rules = [unitedDefault, unitedSaver, cabinRule, unitedPromo];
+    // A promo option that also matches the Saver label still takes the promo rate.
+    expect(
+      selectRule(rules, subject({ cabin: "business", awardLabel: "Saver Award", isPromo: true }), NOW),
+    ).toBe(unitedPromo);
+  });
+
+  it("falls back to the most specific rule when the airline has no promo rule", () => {
+    const rules = [unitedDefault, unitedSaver];
+    expect(selectRule(rules, subject({ awardLabel: "Saver Award", isPromo: true }), NOW)).toBe(
+      unitedSaver,
+    );
+  });
+
+  it("never uses the promo rule for a non-promo option", () => {
+    const rules = [unitedDefault, unitedPromo];
+    expect(selectRule(rules, subject({ isPromo: false }), NOW)).toBe(unitedDefault);
+  });
+});
+
+describe("priceAwardOption", () => {
+  const unitedPromo = rule({ match: { type: "promo" }, ratePerMile: 0.019 });
+  const rules = [unitedDefault, unitedPromo];
+
+  function option(overrides: Partial<AwardOption> = {}): AwardOption {
+    return {
+      origin: "SFO",
+      destination: "EWR",
+      departsAt: "2026-12-01T08:00",
+      arrivesAt: "2026-12-01T16:00",
+      stops: 0,
+      stopAirports: [],
+      flightNumbers: ["UA 1"],
+      operatingAirlines: ["United"],
+      cabin: "economy",
+      awardLabel: null,
+      miles: 34_900,
+      taxes: 5.6,
+      taxesCurrency: "USD",
+      seatsLeft: null,
+      ...overrides,
+    };
+  }
+
+  it("flags an option as a promo only when it has member miles", () => {
+    expect(isPromoOption(option())).toBe(false);
+    expect(isPromoOption(option({ memberMiles: 31_400 }))).toBe(true);
+  });
+
+  it("prices a promo option on the member miles at the promo rate", () => {
+    const price = priceAwardOption(option({ memberMiles: 31_400 }), "united", 1, rules, NOW);
+    // 31,400 × 0.019 + 5.60 = 602.20 (member miles, promo rate), not the 34,900 standard.
+    expect(price).toMatchObject({
+      status: "priced",
+      total: 602.2,
+      explanation: "31,400 × 0.019 + 5.60 = 602.20",
+    });
+    expect(price.status === "priced" && price.rule.id).toBe(unitedPromo.id);
+  });
+
+  it("prices a non-promo option on the standard miles at the default rate", () => {
+    const price = priceAwardOption(option(), "united", 1, rules, NOW);
+    // 34,900 × 0.016 + 5.60 = 564.00
+    expect(price).toMatchObject({
+      status: "priced",
+      total: 564,
+      explanation: "34,900 × 0.016 + 5.60 = 564.00",
+    });
+    expect(price.status === "priced" && price.rule.id).toBe(unitedDefault.id);
+  });
+});
+
+describe("priceAwardQuotes", () => {
+  const unitedPromo = rule({ match: { type: "promo" }, ratePerMile: 0.019 });
+  const rules = [unitedDefault, unitedPromo];
+
+  function option(overrides: Partial<AwardOption> = {}): AwardOption {
+    return {
+      origin: "SFO",
+      destination: "EWR",
+      departsAt: "2026-12-01T08:00",
+      arrivesAt: "2026-12-01T16:00",
+      stops: 0,
+      stopAirports: [],
+      flightNumbers: ["UA 1"],
+      operatingAirlines: ["United"],
+      cabin: "economy",
+      awardLabel: null,
+      miles: 34_900,
+      taxes: 5.6,
+      taxesCurrency: "USD",
+      seatsLeft: null,
+      ...overrides,
+    };
+  }
+
+  it("makes the standard price the main one when the promo rate makes the promo dearer", () => {
+    // Standard 34,900 × 0.016 + 5.60 = 564.00; promo 31,400 × 0.019 + 5.60 = 602.20.
+    const quotes = priceAwardQuotes(option({ memberMiles: 31_400 }), "united", 1, rules, NOW);
+    expect(quotes.best).toMatchObject({ isPromo: false, miles: 34_900 });
+    expect(quotes.best.price.status === "priced" && quotes.best.price.total).toBe(564);
+    expect(quotes.other).toMatchObject({ isPromo: true, miles: 31_400 });
+    expect(quotes.other?.price.status === "priced" && quotes.other.price.total).toBe(602.2);
+  });
+
+  it("makes the promo the main one when its lower miles win despite the rate", () => {
+    // A deeper discount: promo 24,000 × 0.019 + 5.60 = 461.60, below the standard 564.00.
+    const quotes = priceAwardQuotes(option({ memberMiles: 24_000 }), "united", 1, rules, NOW);
+    expect(quotes.best).toMatchObject({ isPromo: true, miles: 24_000 });
+    expect(quotes.best.price.status === "priced" && quotes.best.price.total).toBe(461.6);
+    expect(quotes.other).toMatchObject({ isPromo: false, miles: 34_900 });
+  });
+
+  it("has no comparison for an option without a member price", () => {
+    const quotes = priceAwardQuotes(option(), "united", 1, rules, NOW);
+    expect(quotes.best).toMatchObject({ isPromo: false, miles: 34_900 });
+    expect(quotes.other).toBeNull();
   });
 });

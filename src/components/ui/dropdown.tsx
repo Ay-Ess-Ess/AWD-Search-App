@@ -127,6 +127,9 @@ export function Dropdown({
           align={align}
           sideOffset={8}
           className="z-50"
+          // In the search form, keep the menu below the field (shifting it to
+          // stay on screen) rather than flipping it up over the heading.
+          collisionAvoidance={appearance === "field" ? { side: "shift" } : undefined}
         >
           <BaseSelect.Popup
             className={cn(

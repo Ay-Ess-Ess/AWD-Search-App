@@ -11,6 +11,8 @@ export interface PreviewValues {
   airlineId: Id;
   cabin: Cabin;
   awardLabel: string;
+  /** True to price it as a promo award (a lower member price is offered). */
+  isPromo: boolean;
   /** The number fields keep their text exactly as typed. */
   milesText: string;
   taxesText: string;
@@ -36,6 +38,7 @@ export function initialPreviewValues(airlines: readonly Airline[]): PreviewValue
     airlineId: firstAirline?.id ?? "",
     cabin: "business",
     awardLabel: "Saver Award",
+    isPromo: false,
     milesText: "80000",
     taxesText: "5.60",
     passengersText: "1",
@@ -67,6 +70,7 @@ export function computePreview(
     airlineId: values.airlineId,
     cabin: values.cabin,
     awardLabel: awardLabel === "" ? null : awardLabel,
+    isPromo: values.isPromo,
   };
 
   // The calculator has no currency field. The taxes are taken to be in the

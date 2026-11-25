@@ -11,7 +11,7 @@ import type { Id } from "@/core/types";
 import type { LiveSearchSource } from "@/lib/env";
 import type { DataSource } from "../ports";
 import { createWorkerLiveSearchPort } from "../worker/live-search-port";
-import { createAuditPort, createDashboardPort, createExtensionPort } from "./admin-ports";
+import { createAuditPort, createDashboardPort } from "./admin-ports";
 import { createAirlinesPort } from "./airlines-port";
 import { createAuthPort } from "./auth-port";
 import { createDemoPort } from "./demo-port";
@@ -71,7 +71,6 @@ export function createMockDataSource(options: MockDataSourceOptions = {}): DataS
     settings: createSettingsPort(store),
     team: createTeamPort(store),
     audit: createAuditPort(store),
-    extension: createExtensionPort(store),
     dashboard: createDashboardPort(store),
     liveSearch,
     demo: createDemoPort(store),

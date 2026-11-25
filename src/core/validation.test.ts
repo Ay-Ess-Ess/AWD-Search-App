@@ -97,9 +97,6 @@ const validSettings = {
   retentionDays: 30,
   bannerText: "",
   disclaimerText: "Not affiliated with any airline.",
-  minExtensionVersion: "1.2.3",
-  extensionDownloadUrl: "https://milepost.test/extension.zip",
-  overlayMessage: "Saved to the board.",
 };
 
 describe("ValidationMessageKey", () => {
@@ -472,14 +469,12 @@ describe("settingsSchema", () => {
     expect(settingsSchema.parse(validSettings)).toEqual(validSettings);
   });
 
-  it("accepts an empty download address and the longest texts", () => {
+  it("accepts the longest texts", () => {
     const edges = {
       ...validSettings,
       retentionDays: 365,
-      extensionDownloadUrl: "",
       bannerText: "x".repeat(280),
       disclaimerText: "x".repeat(500),
-      overlayMessage: "x".repeat(120),
     };
     expect(errorsOf(settingsSchema, edges)).toEqual({});
     expect(errorsOf(settingsSchema, { ...validSettings, retentionDays: 1 })).toEqual({});
@@ -493,27 +488,6 @@ describe("settingsSchema", () => {
     }
   });
 
-  it("reports version for anything that does not look like 1.2.3", () => {
-    for (const minExtensionVersion of ["", "1.2", "v1.2.3", "1.2.3-beta", "1.2.3.4"]) {
-      expect(errorsOf(settingsSchema, { ...validSettings, minExtensionVersion })).toEqual({
-        minExtensionVersion: "version",
-      });
-    }
-  });
-
-  it("reports url for an address that is not https", () => {
-    for (const extensionDownloadUrl of [
-      "http://milepost.test/x",
-      "milepost.test",
-      "https://",
-      "ftp://milepost.test",
-    ]) {
-      expect(errorsOf(settingsSchema, { ...validSettings, extensionDownloadUrl })).toEqual({
-        extensionDownloadUrl: "url",
-      });
-    }
-  });
-
   it("reports tooLong for texts over their limit", () => {
     expect(errorsOf(settingsSchema, { ...validSettings, bannerText: "x".repeat(281) })).toEqual({
       bannerText: "tooLong",
@@ -521,11 +495,6 @@ describe("settingsSchema", () => {
     expect(errorsOf(settingsSchema, { ...validSettings, disclaimerText: "x".repeat(501) })).toEqual(
       {
         disclaimerText: "tooLong",
-      },
-    );
-    expect(errorsOf(settingsSchema, { ...validSettings, overlayMessage: "x".repeat(121) })).toEqual(
-      {
-        overlayMessage: "tooLong",
       },
     );
   });
@@ -544,9 +513,11 @@ describe("settingsPatchSchema", () => {
   });
 
   it("still checks the fields that are given", () => {
-    expect(errorsOf(settingsPatchSchema, { retentionDays: 0, minExtensionVersion: "2" })).toEqual({
+    expect(
+      errorsOf(settingsPatchSchema, { retentionDays: 0, bannerText: "x".repeat(281) }),
+    ).toEqual({
       retentionDays: "retentionDays",
-      minExtensionVersion: "version",
+      bannerText: "tooLong",
     });
   });
 });
@@ -662,7 +633,7 @@ describe("fieldErrors", () => {
   it("only ever returns known keys", () => {
     const known: readonly string[] = VALIDATION_MESSAGE_KEYS;
     const errors = errorsOf(settingsSchema, {});
-    expect(Object.keys(errors)).toHaveLength(7);
+    expect(Object.keys(errors)).toHaveLength(4);
     for (const key of Object.values(errors)) {
       expect(known).toContain(key);
     }

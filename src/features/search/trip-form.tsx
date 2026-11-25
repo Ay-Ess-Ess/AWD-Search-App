@@ -4,7 +4,7 @@
  * The search panel of the Search page, as in the design: the trip type
  * (One way / Round trip / Multi-city) and the travellers stepper on top,
  * then the fields of each flight, "+ Add another flight" on a multi-city
- * trip, then the extension state and the airline buttons, and one line that
+ * trip, then the airline buttons, and one line that
  * says what is missing. It only shows and edits the values; the screen owns
  * them and decides when the errors become visible.
  */
@@ -40,7 +40,7 @@ export interface TripFormProps {
   today: IsoDate;
   /** Lets the screen move focus into the form (see focus-trip-form.ts). */
   fieldsRef: RefObject<HTMLDivElement | null>;
-  /** The bottom rows: the extension state, the airline buttons and the trip steps. */
+  /** The bottom rows: the airline buttons and the trip steps. */
   actions: ReactNode;
 }
 

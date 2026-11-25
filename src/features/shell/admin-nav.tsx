@@ -99,7 +99,6 @@ export function AdminNav() {
       label: labels.team,
       badge: team.data === undefined ? undefined : String(team.data.length),
     },
-    { href: ROUTES.manageExtension, label: labels.extension },
   ];
   if (canManageAccounts) {
     sections.splice(3, 0, {

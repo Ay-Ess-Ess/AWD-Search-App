@@ -224,7 +224,14 @@ export function DatePicker({
       </BasePopover.Trigger>
 
       <BasePopover.Portal>
-        <BasePopover.Positioner align={align} sideOffset={8} className="z-50">
+        <BasePopover.Positioner
+          align={align}
+          sideOffset={8}
+          className="z-50"
+          // In the search form, keep the calendar below the field (shifting it
+          // to stay on screen) rather than flipping it up over the heading.
+          collisionAvoidance={appearance === "field" ? { side: "shift" } : undefined}
+        >
           <BasePopover.Popup
             aria-label={texts.choose}
             // Focus starts on the chosen day (or today), not on the month buttons.

@@ -3,6 +3,7 @@
  * ranking rule can be checked on its own.
  */
 import { describe, expect, it } from "vitest";
+import { metroAirport } from "./metros";
 import { airportLabel, findAirport, searchAirports } from "./search";
 import type { Airport } from "./types";
 
@@ -62,9 +63,10 @@ describe("searchAirports", () => {
   });
 
   it("ranks a city that starts with the query above a word match elsewhere", () => {
-    // London and Long Beach start with "lon". The invented XLI only has the
-    // word "Long" in its name, so it comes last although it is a large airport.
-    expect(codes("lon")).toEqual(["LHR", "LCY", "LGB", "XLI"]);
+    // "lon" is London's metro code, so its "all airports" row (LON) leads.
+    // After it: London and Long Beach start with "lon"; the invented XLI only
+    // has the word "Long" in its name, so it comes last despite being large.
+    expect(codes("lon")).toEqual(["LON", "LHR", "LCY", "LGB", "XLI"]);
     // Newark starts with "newark". Nothing else matches.
     expect(codes("newark")).toEqual(["EWR"]);
   });
@@ -83,24 +85,25 @@ describe("searchAirports", () => {
   });
 
   it("puts large airports first inside a rank, then sorts by city", () => {
-    // All are city-prefix matches for "new": large ones first (New York twice,
-    // then Newark), then the medium airport in Newburgh.
-    expect(codes("new")).toEqual(["JFK", "LGA", "EWR", "SWF"]);
-    // Same city: the large airport comes before the medium one.
-    expect(codes("chicago")).toEqual(["ORD", "MDW"]);
+    // "new" names the New York metro: its all-airports row leads, then the
+    // city's airports — the large ones first (New York's two, then Newark's
+    // EWR), then the medium airport in Newburgh.
+    expect(codes("new")).toEqual(["NYC", "JFK", "LGA", "EWR", "SWF"]);
+    // Chicago's group: its all-airports row, the large O'Hare, then medium Midway.
+    expect(codes("chicago")).toEqual(["CHI", "ORD", "MDW"]);
   });
 
   it("requires every word of a multi-word query to match", () => {
-    const found = codes("new york");
-    expect(found).toEqual(["JFK", "LGA", "SWF"]);
-    expect(found).not.toContain("EWR");
+    // "london city" matches only London City (LCY); Heathrow has "london" but
+    // not "city". "london paris" matches nothing. (Neither is a metro city, so
+    // no all-airports row is added.)
     expect(codes("london city")).toEqual(["LCY"]);
     expect(codes("london paris")).toEqual([]);
   });
 
   it("ignores upper and lower case", () => {
     expect(codes("EWR")).toEqual(["EWR"]);
-    expect(codes("NeW yOrK")).toEqual(["JFK", "LGA", "SWF"]);
+    expect(codes("NeW yOrK")).toEqual(["NYC", "JFK", "LGA", "EWR", "SWF"]);
   });
 
   it("ignores accents in the data and in the query", () => {
@@ -176,6 +179,32 @@ describe("searchAirports", () => {
     expect(searchAirports(manyAirports, "testville", -1)).toEqual([]);
   });
 
+  it("offers a city's 'all airports' row, then its airports, for a metro code", () => {
+    // "nyc" leads with the city's all-airports row (code NYC), then its
+    // airports — none of which match "nyc" by code or city on their own.
+    expect(codes("nyc")[0]).toBe("NYC");
+    expect(codes("nyc").slice(1).sort()).toEqual(["EWR", "JFK", "LGA", "SWF"]);
+    // Larger airports first; the small Newburgh field (SWF) comes last.
+    expect(codes("nyc").at(-1)).toBe("SWF");
+    // London likewise: the city row, then London's airports above Long Beach / Island.
+    expect(codes("lon")[0]).toBe("LON");
+    expect(codes("lon").slice(1, 3)).toEqual(["LHR", "LCY"]);
+    // An unknown three-letter group is still nothing.
+    expect(codes("zzz")).toEqual([]);
+  });
+
+  it("offers the city's group when the city name is typed, not only its code", () => {
+    // Typing the city does what typing "NYC" does: the all-airports row leads,
+    // then the city's airports grouped together — Newark (EWR) included, though
+    // the query "new york" matches neither its city nor its name.
+    expect(codes("new york")).toEqual(["NYC", "JFK", "LGA", "EWR", "SWF"]);
+    // A prefix of the city is enough while the person is still typing it.
+    expect(codes("londo")[0]).toBe("LON");
+    expect(codes("londo").slice(1)).toEqual(["LHR", "LCY"]);
+    // A single letter is too little to name a city, so no group is forced.
+    expect(codes("l")).not.toContain("LON");
+  });
+
   it("does not change the list it searches", () => {
     const before = AIRPORTS.map((item) => item.code);
     searchAirports(AIRPORTS, "new york");
@@ -212,5 +241,13 @@ describe("airportLabel", () => {
     expect(
       airportLabel(airport("SXM", "Princess Juliana International Airport", "  ", "SX", true)),
     ).toBe("Princess Juliana International Airport (SXM)");
+  });
+
+  it("labels a city's all-airports entry as such", () => {
+    const nyc = metroAirport("nyc");
+    expect(nyc?.code).toBe("NYC");
+    expect(nyc?.allAirports).toBe(true);
+    expect(nyc && airportLabel(nyc)).toBe("New York (all airports)");
+    expect(metroAirport("EWR")).toBeNull();
   });
 });

@@ -6,7 +6,12 @@
  * Permissions are checked with `authorize` before every call on demo data;
  * on the database the routes check the signed-in person themselves.
  */
-import type { AwardSearchResult, AwardWorkerStatus, LiveSearchStatus } from "@/core/award-search";
+import type {
+  AwardAccount,
+  AwardSearchResult,
+  AwardWorkerStatus,
+  LiveSearchStatus,
+} from "@/core/award-search";
 import { AppError } from "@/core/errors";
 import type { Permission } from "@/core/permissions";
 import type { Id, LegQuery } from "@/core/types";
@@ -92,10 +97,21 @@ export function createWorkerLiveSearchPort(authorize: Authorize): LiveSearchPort
       return { online: true, worker: answer.body as AwardWorkerStatus };
     },
 
-    addAccount: (label: string) => accountAction("accounts", "POST", { label }),
+    async addAccount(label: string, airlineCode: string): Promise<AwardAccount> {
+      await authorize("accounts.manage");
+      const answer = await callWorker("POST", "accounts", ACTION_TIMEOUT_MS, { label, airlineCode });
+      requireSuccess(answer);
+      return (answer as Answer).body as AwardAccount;
+    },
     removeAccount: (accountId: Id) => accountAction(accountPath(accountId), "DELETE"),
     openSignIn: (accountId: Id) => accountAction(`${accountPath(accountId)}/sign-in`, "POST"),
+    submitSignInCode: (accountId: Id, code: string) =>
+      accountAction(`${accountPath(accountId)}/code`, "POST", { code }),
     closeWindow: (accountId: Id) => accountAction(`${accountPath(accountId)}/close-window`, "POST"),
     clearBan: (accountId: Id) => accountAction(`${accountPath(accountId)}/clear-ban`, "POST"),
+    setCredentials: (accountId: Id, email: string, password: string) =>
+      accountAction(`${accountPath(accountId)}/credentials`, "POST", { email, password }),
+    clearCredentials: (accountId: Id) =>
+      accountAction(`${accountPath(accountId)}/credentials`, "DELETE"),
   };
 }

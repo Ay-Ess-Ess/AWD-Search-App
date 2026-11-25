@@ -89,6 +89,20 @@ describe("readUnitedAnswers", () => {
       taxes: 5.6,
       taxesCurrency: "USD",
       seatsLeft: 4,
+      segments: [
+        {
+          carrier: "UA",
+          flightNumber: "1234",
+          bookingClass: null,
+          origin: "SFO",
+          destination: "EWR",
+          departsAt: "2026-12-13T06:00",
+          arrivesAt: "2026-12-13T14:35",
+          equipment: null,
+          equipmentName: null,
+          travelMinutes: null,
+        },
+      ],
     });
   });
 
@@ -107,6 +121,99 @@ describe("readUnitedAnswers", () => {
       miles: 22_500,
       seatsLeft: null,
     });
+  });
+
+  it("keeps each flight segment in order for the itinerary view", () => {
+    const option = readUnitedAnswers([answer]).options.find((item) => item.stops === 1);
+    expect(option?.segments).toEqual([
+      {
+        carrier: "UA",
+        flightNumber: "500",
+        bookingClass: null,
+        origin: "SFO",
+        destination: "ORD",
+        departsAt: "2026-12-13T09:10",
+        arrivesAt: "2026-12-13T15:20",
+        equipment: null,
+        equipmentName: null,
+        travelMinutes: null,
+      },
+      {
+        carrier: "UA",
+        flightNumber: "2201",
+        bookingClass: null,
+        origin: "ORD",
+        destination: "EWR",
+        departsAt: "2026-12-13T16:30",
+        arrivesAt: "2026-12-13T19:45",
+        equipment: null,
+        equipmentName: null,
+        travelMinutes: null,
+      },
+    ]);
+  });
+
+  it("reads the award booking class, equipment and flight time onto each segment", () => {
+    const flight = {
+      Origin: "SFO",
+      Destination: "EWR",
+      DepartDateTime: "2026-12-13 06:00",
+      DestinationDateTime: "2026-12-13 14:35",
+      MarketingCarrier: "UA",
+      FlightNumber: "1234",
+      TravelMinutes: 335,
+      EquipmentDisclosures: { EquipmentType: "789", EquipmentDescription: "Boeing 787-9 Dreamliner" },
+      Products: [
+        {
+          ProductType: "ECONOMY-UNRESTRICTED",
+          BookingCode: "XN",
+          Prices: [price(30_000, "MILES", "Award"), price(5.6, "USD", "Tax")],
+        },
+      ],
+    };
+    const [option] = readUnitedAnswers([{ data: { Trips: [{ Flights: [flight] }] } }]).options;
+    expect(option.segments?.[0]).toMatchObject({
+      bookingClass: "XN",
+      equipment: "789",
+      equipmentName: "Boeing 787-9 Dreamliner",
+      travelMinutes: 335,
+    });
+  });
+
+  it("reads a members-pay promo only when it is a real discount", () => {
+    const withPromo = (member: number) => ({
+      data: {
+        Trips: [
+          {
+            Flights: [
+              {
+                Origin: "SFO",
+                Destination: "EWR",
+                DepartDateTime: "2026-12-13 06:00",
+                DestinationDateTime: "2026-12-13 14:35",
+                MarketingCarrier: "UA",
+                FlightNumber: "1234",
+                Products: [
+                  {
+                    ProductType: "ECONOMY-UNRESTRICTED",
+                    Context: { StrikeThroughPricing: { MemberPricing: member } },
+                    Prices: [price(34_900, "MILES", "Award"), price(5.6, "USD", "Tax")],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    });
+    // A lower member price is a promo, with the percent saved.
+    const [promo] = readUnitedAnswers([withPromo(31_400)]).options;
+    expect(promo.memberMiles).toBe(31_400);
+    expect(promo.promoSavingsPercent).toBe(10);
+    // A member price that is not lower is no promo.
+    const [plain] = readUnitedAnswers([withPromo(34_900)]).options;
+    expect(plain.memberMiles).toBeUndefined();
+    expect(plain.promoSavingsPercent).toBeUndefined();
   });
 
   it("sorts by departure, then by miles", () => {

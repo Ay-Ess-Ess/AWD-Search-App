@@ -38,7 +38,12 @@ const saverDraft: PriceRuleDraft = {
   currency: "USD",
 };
 
-const saverSubject = { airlineId: "united", cabin: "business", awardLabel: "Saver Award" } as const;
+const saverSubject = {
+  airlineId: "united",
+  cabin: "business",
+  awardLabel: "Saver Award",
+  isPromo: false,
+} as const;
 
 function seed(): { rules: PriceRule[]; lineageId: string } {
   const { rules, created } = createRule([], saverDraft, contextAt(T0));

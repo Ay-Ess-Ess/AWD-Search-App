@@ -5,6 +5,8 @@ export interface RuleSubject {
   airlineId: Id;
   cabin: Cabin;
   awardLabel: string | null;
+  /** True when the option shows a lower member/promo price (it has `memberMiles`). */
+  isPromo: boolean;
 }
 
 /**
@@ -53,9 +55,10 @@ function newestFirst(a: PriceRule, b: PriceRule): number {
 }
 
 /**
- * Picks the rule that prices an option. The most specific active rule wins:
- * an award-label match, then a cabin match, then the airline default.
- * Returns null when the airline has no active rule at all.
+ * Picks the rule that prices an option. A promo option matched by an active
+ * promo rule wins first; otherwise the most specific active rule wins: an
+ * award-label match, then a cabin match, then the airline default. Returns
+ * null when the airline has no active rule at all.
  */
 export function selectRule(
   rules: readonly PriceRule[],
@@ -65,6 +68,12 @@ export function selectRule(
   const active = rules.filter(
     (rule) => rule.airlineId === subject.airlineId && isRuleActive(rule, at),
   );
+
+  // A promo option takes the promo rate ahead of any label, cabin or default rule.
+  if (subject.isPromo) {
+    const promoRule = active.filter((rule) => rule.match.type === "promo").sort(newestFirst)[0];
+    if (promoRule) return promoRule;
+  }
 
   let bestLabelRule: PriceRule | null = null;
   let bestLabelLength = 0;
