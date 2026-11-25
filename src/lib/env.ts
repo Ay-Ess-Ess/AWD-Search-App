@@ -20,6 +20,14 @@ export const SUPABASE_BROWSER_CONFIG = {
 };
 
 /**
+ * Absolute base URL of the backend API, e.g. "https://api.milepost.xyz", for
+ * when the API runs on its own origin (the separate-API setup). No trailing
+ * slash. Empty means same-origin: the browser calls /api/* on the site it was
+ * served from, exactly as in the single-app setup. See docs/going-live.md.
+ */
+export const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "").replace(/\/+$/, "");
+
+/**
  * NEXT_PUBLIC_DATA_SOURCE decides when it is set. Otherwise the database is
  * used as soon as Supabase is configured (on Vercel the Supabase integration
  * sets it), and demo data before that.

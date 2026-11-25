@@ -2,10 +2,20 @@
 export const adminAccounts = {
   title: "Accounts",
   description:
-    "Add the airline accounts the searches use, one per airline you fly. Airlines with live search (United today) sign in on the search computer and run the search there; for other airlines the account is kept for when its connector is built. An account's window closes after {hours} hours without searches and stays signed in for the next one.",
+    "Add the airline accounts the searches use, one per airline you fly. Airlines with live search (United today) sign in on the search computer and run the search there; for other airlines the account is kept for when its connector is built. Each account keeps a browser window on the search computer; it stays signed in and closes on its own after a while without a search.",
 
   form: {
     add: "Add account",
+  },
+
+  /** The compact inline control that sets how long an idle browser window stays open. */
+  idle: {
+    label: "Close idle windows after",
+    unit: "min",
+    hint: "A browser window with no searches closes after this long. It stays signed in and opens again on the next search.",
+    save: "Save",
+    saved: "Idle windows now close after {minutes} minutes.",
+    invalid: "Enter a whole number of minutes, from 1 to 1440.",
   },
 
   /** The header above each airline's accounts in the list. */
@@ -67,15 +77,22 @@ export const adminAccounts = {
     awaiting_code:
       "United sent a one-time code. Press “Enter code” and type it in; the worker finishes signing in.",
   },
-  windowOpen: "window open, closes {time} without searches",
-  windowClosed: "window closed; it opens again with the next search",
+  /** The badge that shows whether the account's browser window is open right now. */
+  window: {
+    open: "Browser open",
+    closed: "Browser closed",
+    /** Appended after the open badge, e.g. "Browser open · closes in 59 min". */
+    closesIn: "closes {time}",
+    /** The hint shown under a closed browser. */
+    opensOnSearch: "Opens again with the next search",
+  },
   banReasons: {
     locked: "United locked this account.",
     robot_check: "United asked this account to prove it is a person.",
   },
   bannedAt: "Banned {time}",
   unitedSaid: "United said: “{message}”",
-  searchesToday: "{count} of {limit} searches today",
+  searchesToday: { one: "{count} search today", other: "{count} searches today" },
   lastSearch: "last search {time}",
   neverSearched: "no searches yet",
 
@@ -146,9 +163,9 @@ export const adminAccounts = {
     machineBody: "No account can search from it right now.",
     offline: "The search computer is not running",
     offlineBody: "Members cannot search until someone starts it.",
-    signIn: "Nobody is signed in to United",
-    signInBody:
-      "Members cannot search until someone signs in to an account on the search computer.",
+    codeOne: "{accounts} needs its one-time code",
+    codeOther: "{count} accounts need a one-time code: {accounts}",
+    codeBody: "United sent the code it asked for. Enter it to finish signing in.",
     action: "Open accounts",
   },
 };

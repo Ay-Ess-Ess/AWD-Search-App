@@ -6,6 +6,7 @@
  */
 import { SESSION_PATH } from "@/core/api-protocol";
 import { AppError } from "@/core/errors";
+import { API_BASE_URL } from "@/lib/env";
 import type { Session } from "@/core/types";
 import { newPasswordSchema } from "@/core/validation";
 import type { AuthPort } from "../ports";
@@ -15,7 +16,7 @@ import { browserAuth } from "./supabase-browser";
 async function getSession(): Promise<Session | null> {
   let response: Response;
   try {
-    response = await fetch(SESSION_PATH, { cache: "no-store" });
+    response = await fetch(`${API_BASE_URL}${SESSION_PATH}`, { cache: "no-store" });
   } catch {
     throw new AppError("unknown");
   }

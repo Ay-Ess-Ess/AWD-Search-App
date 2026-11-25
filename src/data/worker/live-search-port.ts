@@ -15,9 +15,10 @@ import type {
 import { AppError } from "@/core/errors";
 import type { Permission } from "@/core/permissions";
 import type { Id, LegQuery } from "@/core/types";
+import { API_BASE_URL } from "@/lib/env";
 import type { LiveSearchPort } from "../ports";
 
-const API = "/api/united";
+const API = `${API_BASE_URL}/api/united`;
 /** A search waits its turn and then loads United's page: allow a few minutes. */
 const SEARCH_TIMEOUT_MS = 4 * 60_000;
 /** Opening a Chrome window on the worker computer takes a few seconds. */
@@ -113,5 +114,10 @@ export function createWorkerLiveSearchPort(authorize: Authorize): LiveSearchPort
       accountAction(`${accountPath(accountId)}/credentials`, "POST", { email, password }),
     clearCredentials: (accountId: Id) =>
       accountAction(`${accountPath(accountId)}/credentials`, "DELETE"),
+
+    async setIdleMinutes(minutes: number): Promise<void> {
+      await authorize("accounts.manage");
+      requireSuccess(await callWorker("POST", "settings", ACTION_TIMEOUT_MS, { idleMinutes: minutes }));
+    },
   };
 }

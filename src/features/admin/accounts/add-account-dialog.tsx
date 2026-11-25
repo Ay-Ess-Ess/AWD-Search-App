@@ -25,6 +25,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Dropdown } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { OtpInput } from "@/components/ui/otp-input";
 import { hasLiveSearch, type AwardAccount } from "@/core/award-search";
 import type { Airline, Id } from "@/core/types";
 import {
@@ -39,6 +40,9 @@ import { fill, useT } from "@/i18n";
 import { useReportError } from "@/lib/use-report-error";
 
 type View = "form" | "working" | "code" | "ready" | "stored" | "failed";
+
+/** United's one-time codes are six digits. */
+const CODE_LENGTH = 6;
 
 /** The airline to pre-select: United when it is on, otherwise the first airline. */
 function defaultAirlineCode(airlines: readonly Airline[]): string {
@@ -176,8 +180,8 @@ export function AddAccountDialog({
     event.preventDefault();
     if (codeBusy || accountId === null) return;
     const trimmed = code.trim();
-    setCodeError(trimmed === "");
-    if (trimmed === "") return;
+    setCodeError(trimmed.length < CODE_LENGTH);
+    if (trimmed.length < CODE_LENGTH) return;
     try {
       await submitCode.mutateAsync({ accountId, code: trimmed });
       setCode("");
@@ -304,15 +308,14 @@ export function AddAccountDialog({
               error={codeError ? texts.code.required : undefined}
             >
               {(control) => (
-                <Input
+                <OtpInput
                   {...control}
-                  type="text"
-                  name="united-code"
-                  autoComplete="one-time-code"
-                  inputMode="numeric"
-                  placeholder={texts.code.placeholder}
+                  label={texts.code.label}
                   value={code}
-                  onChange={(event) => setCode(event.target.value)}
+                  onChange={setCode}
+                  length={CODE_LENGTH}
+                  disabled={codeBusy}
+                  autoFocus
                 />
               )}
             </Field>

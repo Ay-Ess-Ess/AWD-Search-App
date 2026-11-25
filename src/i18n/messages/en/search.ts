@@ -95,8 +95,14 @@ export const search = {
     sort: "Sort",
     sorts: { cash: "Cash value", miles: "Miles", departure: "Departure" },
     show: "Show",
-    nonstopOnly: "Nonstop only",
+    /** Names the stops chip group for screen readers. */
+    stopsFilter: "Stops",
+    /** The stops chip that keeps every option, whatever its stops. */
+    anyStops: "Any stops",
+    /** The stops chips that cap the stops, e.g. "1 stop or fewer", "2 stops or fewer". */
+    maxStops: { one: "1 stop or fewer", other: "{count} stops or fewer" },
     enoughSeats: "Enough seats",
+    promoOnly: "Promo only",
     cabin: "Cabin",
     allCabins: "All",
     count: "{shown} of {total} flights",
@@ -148,6 +154,25 @@ export const search = {
         title: "{airline} answered, but its results could not be read",
         body: "Tell an admin: the results reader needs an update.",
       },
+    },
+
+    /** The airline, total-time and connection-time filters above the results. */
+    filters: {
+      airline: "Airline",
+      /** Clears the airline filter / the summary when every airline is kept. */
+      airlineAll: "All",
+      /** The shortcut that narrows to one airline. */
+      airlineOnly: "Only",
+      /** The trigger summary when some but not all airlines are kept. */
+      airlineSome: "{count} of {total}",
+      /** The total-time slider label. */
+      duration: "Total time",
+      /** The connection-time (layover) slider label. */
+      layover: "Connection",
+      /** A time such as "6h 30m" on the sliders. */
+      hm: "{h}h {m}m",
+      /** A whole-hour time such as "6h". */
+      hOnly: "{h}h",
     },
 
     /** A flight with a "members pay" promo price, shown beside the standard one. */

@@ -2,10 +2,10 @@
 
 /**
  * One United account: a light and the state in words (red when United banned
- * it, with United's own words), today's searches, whether its Chrome window
- * is open and when it closes, and what fits the state: "Sign in" (opens its
- * window on the search computer), "Close window", "Clear ban" and the ×
- * that removes the account.
+ * it, with United's own words), today's searches, a badge for whether its
+ * Chrome window is open on the search computer right now (and when it closes),
+ * and what fits the state: "Sign in" (opens its window on the search computer),
+ * "Close window", "Clear ban" and the × that removes the account.
  */
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { StatusDot, type StatusTone } from "@/components/ui/status-dot";
 import type { AwardAccount, AwardAccountState } from "@/core/award-search";
 import { formatRelativeTime } from "@/core/format";
-import { fill, useT } from "@/i18n";
+import { fill, plural, useT } from "@/i18n";
 import { cn } from "@/lib/cn";
 
 const STATE_TONES: Record<AwardAccountState, StatusTone> = {
@@ -40,14 +40,45 @@ export type AccountRequest =
   | { kind: "credentials"; account: AwardAccount }
   | { kind: "remove"; account: AwardAccount };
 
+/**
+ * Whether the account's real browser window is open on the search computer
+ * right now: green when it is (with the close countdown), grey when it is not.
+ * This is the honest answer to "is Chrome open for this account?", separate from
+ * whether United still has it signed in.
+ */
+function WindowBadge({ account, now }: { account: AwardAccount; now: Date }) {
+  const t = useT();
+  const texts = t.adminAccounts.window;
+  const open = account.windowOpen;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-xs font-semibold",
+        open
+          ? "border-success/40 bg-success/10 text-success"
+          : "border-border bg-sunken text-fg-muted",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className={cn("size-1.5 rounded-full", open ? "bg-success" : "bg-fg-muted/60")}
+      />
+      {open ? texts.open : texts.closed}
+      {open && account.windowClosesAt !== null ? (
+        <span className="font-medium opacity-80">
+          · {fill(texts.closesIn, { time: formatRelativeTime(account.windowClosesAt, now) })}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function StateDetails({
   account,
-  dailyLimit,
   liveSearch,
   now,
 }: {
   account: AwardAccount;
-  dailyLimit: number;
   /** False for an airline without live search: it cannot sign in, so no hints. */
   liveSearch: boolean;
   now: Date;
@@ -92,29 +123,29 @@ function StateDetails({
       );
     case "ready": {
       const usage = [
-        fill(texts.searchesToday, { count: account.searchesToday, limit: dailyLimit }),
+        plural(account.searchesToday, texts.searchesToday),
         account.lastSearchAt === null
           ? texts.neverSearched
           : fill(texts.lastSearch, { time: formatRelativeTime(account.lastSearchAt, now) }),
-        account.windowClosesAt === null
-          ? texts.windowClosed
-          : fill(texts.windowOpen, { time: formatRelativeTime(account.windowClosesAt, now) }),
       ].join(" · ");
-      return <p className="mt-1 text-sm text-fg-muted">{usage}</p>;
+      return (
+        <div className="mt-1 space-y-0.5 text-sm text-fg-muted">
+          <p>{usage}</p>
+          {!account.windowOpen ? <p>{texts.window.opensOnSearch}</p> : null}
+        </div>
+      );
     }
   }
 }
 
 export function AccountRow({
   account,
-  dailyLimit,
   liveSearch,
   now,
   busy,
   onAsk,
 }: {
   account: AwardAccount;
-  dailyLimit: number;
   /** False when the account's airline has no live search yet (no sign-in, no searching). */
   liveSearch: boolean;
   now: Date;
@@ -126,6 +157,9 @@ export function AccountRow({
   const texts = t.adminAccounts;
   const stateText = texts.states[account.state];
   const isBanned = account.state === "banned";
+  // Show the browser badge once an airline can sign in and there is a window to
+  // speak of — a live one now, or a signed-in account whose window has closed.
+  const showWindow = liveSearch && (account.windowOpen || account.state === "ready");
 
   return (
     <li
@@ -141,8 +175,9 @@ export function AccountRow({
           <span className={cn("text-sm font-bold", STATE_TEXT_CLASSES[account.state])}>
             {stateText}
           </span>
+          {showWindow ? <WindowBadge account={account} now={now} /> : null}
         </div>
-        <StateDetails account={account} dailyLimit={dailyLimit} liveSearch={liveSearch} now={now} />
+        <StateDetails account={account} liveSearch={liveSearch} now={now} />
         {account.credentialEmail ? (
           <p className="mt-1 text-sm text-fg-muted">
             {fill(texts.credentials.on, { email: account.credentialEmail })}
@@ -200,7 +235,7 @@ export function AccountRow({
             {account.credentialEmail ? texts.credentials.edit : texts.credentials.add}
           </Button>
         ) : null}
-        {account.windowClosesAt !== null && account.state === "ready" ? (
+        {account.windowOpen && account.state === "ready" ? (
           <Button
             size="sm"
             className="min-h-10"

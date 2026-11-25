@@ -184,6 +184,11 @@ export interface LiveSearchPort {
   setCredentials(accountId: Id, email: string, password: string): Promise<void>;
   /** Forgets the saved sign-in; the account then needs a hand sign-in again. */
   clearCredentials(accountId: Id): Promise<void>;
+  /**
+   * Sets how long an account's browser window stays open without a search before
+   * the worker closes it, in minutes (1–1440). Needs "accounts.manage".
+   */
+  setIdleMinutes(minutes: number): Promise<void>;
 }
 
 /** Controls that exist only to explore the product with demo data. */

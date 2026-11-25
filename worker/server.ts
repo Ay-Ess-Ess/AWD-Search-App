@@ -2,7 +2,8 @@
  * The worker's small HTTP interface. Only the website talks to it, and
  * every request must carry the shared secret.
  *
- *   GET    /status                       accounts, computer block, limits
+ *   GET    /status                       accounts, computer block, idle delay
+ *   POST   /settings                     { idleMinutes }  change the window-close delay
  *   POST   /accounts                     { label, airlineCode }  add an account
  *   DELETE /accounts/:id                 remove an account and its browser profile
  *   POST   /accounts/:id/sign-in         open its window to sign in; optional { email, password }
@@ -22,9 +23,11 @@ import {
   addAccount,
   clearBan,
   findAccount,
+  idleMinutes,
   listAccounts,
   machineBlock,
   removeAccount,
+  setIdleMinutes,
 } from "./accounts";
 import { WORKER_CONFIG } from "./config";
 import { forgetCredentials, rememberCredentials } from "./credentials";
@@ -34,7 +37,9 @@ import { isSigningIn, startSignIn, submitSignInCode } from "./sign-in";
 
 const MAX_BODY_BYTES = 10_000;
 const MAX_PASSENGERS = 9;
-const MS_PER_MINUTE = 60_000;
+/** The window-close delay can be set between one minute and a full day. */
+const MIN_IDLE_MINUTES = 1;
+const MAX_IDLE_MINUTES = 24 * 60;
 
 /**
  * A fresh id each time the worker starts. It rides on every response header so
@@ -58,6 +63,9 @@ const credentialsSchema = z.object({
   password: z.string().min(1).max(500),
 });
 const codeSchema = z.object({ code: z.string().trim().min(1).max(12) });
+const settingsSchema = z.object({
+  idleMinutes: z.number().int().min(MIN_IDLE_MINUTES).max(MAX_IDLE_MINUTES),
+});
 /** The optional sign-in the website may send with a sign-in request; an empty body means none. */
 const signInSchema = z.preprocess(
   (value) =>
@@ -125,8 +133,7 @@ function status(): AwardWorkerStatus {
   return {
     accounts: listAccounts(),
     machineBlock: machineBlock(),
-    dailyLimit: WORKER_CONFIG.dailyLimit,
-    idleMinutes: WORKER_CONFIG.idleMs / MS_PER_MINUTE,
+    idleMinutes: idleMinutes(),
   };
 }
 
@@ -201,6 +208,12 @@ async function route(request: IncomingMessage): Promise<{ status: number; body: 
   const [, first, id, action] = path.split("/");
 
   if (method === "GET" && path === "/status") return { status: 200, body: status() };
+
+  if (method === "POST" && path === "/settings") {
+    const { idleMinutes: minutes } = await readBody(request, settingsSchema);
+    await setIdleMinutes(minutes);
+    return { status: 200, body: status() };
+  }
 
   if (method === "POST" && path === "/accounts") {
     const { label, airlineCode } = await readBody(request, newAccountSchema);

@@ -58,6 +58,8 @@ export interface AwardAccount {
   lastSearchAt: IsoDateTime | null;
   /** Searches since midnight on the worker computer. */
   searchesToday: number;
+  /** True when the account's browser window is open on the worker right now. */
+  windowOpen: boolean;
   /** When the open window closes if no search uses it; null when no window is open. */
   windowClosesAt: IsoDateTime | null;
   createdAt: IsoDateTime;
@@ -79,16 +81,14 @@ export interface MachineBlock {
 export interface AwardWorkerStatus {
   accounts: AwardAccount[];
   machineBlock: MachineBlock | null;
-  /** The most searches one account runs per day. */
-  dailyLimit: number;
-  /** How long a window stays open without searches, in minutes. */
+  /** How long a window stays open without a search before it closes, in minutes. */
   idleMinutes: number;
 }
 
 /**
  * Why a search returned no options.
  * - worker_offline:  the website could not reach the worker program
- * - no_account:      no account is signed in, unbanned and under its daily limit
+ * - no_account:      no account is signed in and ready to search
  * - machine_blocked: the airline refused the worker computer
  * - signed_out:      the airline signed the account out; a person has to sign in again
  * - banned:          the airline banned the account during this search
@@ -126,13 +126,18 @@ export type AwardSearchResult =
 export const MAX_ACCOUNT_LABEL_LENGTH = 60;
 
 /** True when the account can run a search now (it may still have to wait its turn). */
-export function canSearchWith(account: AwardAccount, dailyLimit: number): boolean {
-  return account.state === "ready" && account.searchesToday < dailyLimit;
+export function canSearchWith(account: AwardAccount): boolean {
+  return account.state === "ready";
 }
 
 /** The accounts the airline banned, for the admin alert. */
 export function bannedAccounts(status: AwardWorkerStatus): AwardAccount[] {
   return status.accounts.filter((account) => account.state === "banned");
+}
+
+/** The accounts stalled on United's one-time-code screen, for the admin alert. */
+export function accountsAwaitingCode(status: AwardWorkerStatus): AwardAccount[] {
+  return status.accounts.filter((account) => account.state === "awaiting_code");
 }
 
 /** Airlines whose award search the worker can run (by `Airline.code`). */

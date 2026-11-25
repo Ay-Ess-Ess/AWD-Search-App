@@ -275,7 +275,6 @@ export async function autoSignInForSearch(): Promise<boolean> {
       (account) =>
         hasLiveSearch(account.airlineCode) &&
         account.state === "needs_sign_in" &&
-        account.searchesToday < WORKER_CONFIG.dailyLimit &&
         !inCooldown(account.id),
     )
     .sort((a, b) => (a.lastSearchAt ?? "").localeCompare(b.lastSearchAt ?? ""));

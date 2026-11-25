@@ -282,6 +282,15 @@ export function useClearAccountCredentials() {
   });
 }
 
+/** Sets how long an idle browser window stays open before the worker closes it. */
+export function useSetIdleMinutes() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (minutes: number) => getDataSource().liveSearch.setIdleMinutes(minutes),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Demo only
 // ---------------------------------------------------------------------------

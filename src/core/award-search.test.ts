@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { bannedAccounts, canSearchWith, hasLiveSearch, type AwardAccount } from "./award-search";
+import {
+  accountsAwaitingCode,
+  bannedAccounts,
+  canSearchWith,
+  hasLiveSearch,
+  type AwardAccount,
+} from "./award-search";
 
 function account(overrides: Partial<AwardAccount>): AwardAccount {
   return {
@@ -14,6 +20,7 @@ function account(overrides: Partial<AwardAccount>): AwardAccount {
     signedInAt: null,
     lastSearchAt: null,
     searchesToday: 0,
+    windowOpen: false,
     windowClosesAt: null,
     createdAt: "2026-11-13T08:00:00.000Z",
     ...overrides,
@@ -21,11 +28,10 @@ function account(overrides: Partial<AwardAccount>): AwardAccount {
 }
 
 describe("canSearchWith", () => {
-  it("uses only signed-in accounts under the daily limit", () => {
-    expect(canSearchWith(account({}), 60)).toBe(true);
-    expect(canSearchWith(account({ searchesToday: 60 }), 60)).toBe(false);
-    for (const state of ["needs_sign_in", "signing_in", "banned"] as const) {
-      expect(canSearchWith(account({ state }), 60)).toBe(false);
+  it("uses only signed-in accounts", () => {
+    expect(canSearchWith(account({}))).toBe(true);
+    for (const state of ["needs_sign_in", "signing_in", "awaiting_code", "banned"] as const) {
+      expect(canSearchWith(account({ state }))).toBe(false);
     }
   });
 });
@@ -35,11 +41,35 @@ describe("bannedAccounts and hasLiveSearch", () => {
     const status = {
       accounts: [account({ id: "a" }), account({ id: "b", state: "banned" })],
       machineBlock: null,
-      dailyLimit: 60,
       idleMinutes: 120,
     };
     expect(bannedAccounts(status).map((entry) => entry.id)).toEqual(["b"]);
     expect(hasLiveSearch("united")).toBe(true);
     expect(hasLiveSearch("delta")).toBe(false);
+  });
+});
+
+describe("accountsAwaitingCode", () => {
+  it("lists only the accounts waiting for United's one-time code", () => {
+    const status = {
+      accounts: [
+        account({ id: "a" }),
+        account({ id: "b", state: "awaiting_code" }),
+        account({ id: "c", state: "banned" }),
+        account({ id: "d", state: "awaiting_code" }),
+      ],
+      machineBlock: null,
+      idleMinutes: 120,
+    };
+    expect(accountsAwaitingCode(status).map((entry) => entry.id)).toEqual(["b", "d"]);
+  });
+
+  it("is empty when no account is on the code screen", () => {
+    const status = {
+      accounts: [account({ id: "a" }), account({ id: "b", state: "banned" })],
+      machineBlock: null,
+      idleMinutes: 120,
+    };
+    expect(accountsAwaitingCode(status)).toEqual([]);
   });
 });

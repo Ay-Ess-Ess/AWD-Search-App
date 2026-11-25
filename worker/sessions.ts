@@ -1,14 +1,14 @@
 /**
  * One open Chrome window per signed-in account, reused by every search: a
  * search changes the search in the same tab instead of opening a new
- * window. A window closes after WORKER_CONFIG.idleMs without searches
- * (2 hours by default). United's session stays in the account's Chrome
- * profile, so the next search opens the window again, usually still signed in.
+ * window. A window closes after the idle delay without searches (one hour by
+ * default; an admin can change it in Admin → Accounts). United's session stays
+ * in the account's Chrome profile, so the next search opens the window again,
+ * usually still signed in.
  */
 import type { BrowserContext, Page } from "@playwright/test";
-import { setWindowCloseTime } from "./accounts";
+import { idleMs, setWindowCloseTime, setWindowOpen } from "./accounts";
 import { firstPage, openAccountWindow } from "./browser";
-import { WORKER_CONFIG } from "./config";
 
 interface Session {
   context: BrowserContext;
@@ -23,7 +23,7 @@ function forget(accountId: string, session: Session): void {
   if (sessions.get(accountId) !== session) return;
   if (session.timer) clearTimeout(session.timer);
   sessions.delete(accountId);
-  setWindowCloseTime(accountId, null);
+  setWindowOpen(accountId, false);
 }
 
 async function open(accountId: string): Promise<Session> {
@@ -31,6 +31,7 @@ async function open(accountId: string): Promise<Session> {
   const page = await firstPage(context);
   const session: Session = { context, page, timer: null };
   sessions.set(accountId, session);
+  setWindowOpen(accountId, true);
   context.on("close", () => forget(accountId, session));
   // Closing the tab by hand ends the session too.
   page.on("close", () => void closeWindow(accountId));
@@ -54,8 +55,9 @@ export function keepOpen(accountId: string): void {
   const session = sessions.get(accountId);
   if (!session) return;
   if (session.timer) clearTimeout(session.timer);
-  session.timer = setTimeout(() => void closeWindow(accountId), WORKER_CONFIG.idleMs);
-  setWindowCloseTime(accountId, Date.now() + WORKER_CONFIG.idleMs);
+  const closeAfter = idleMs();
+  session.timer = setTimeout(() => void closeWindow(accountId), closeAfter);
+  setWindowCloseTime(accountId, Date.now() + closeAfter);
 }
 
 export function hasWindow(accountId: string): boolean {

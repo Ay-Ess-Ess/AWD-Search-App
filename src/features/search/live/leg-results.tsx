@@ -6,21 +6,28 @@
  * count with the lowest cash value, and one card per flight. A failure or
  * an empty day gets its own box with "Try again".
  */
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { ChipGroup } from "@/components/ui/chip-group";
+import { RangeSlider } from "@/components/ui/range-slider";
 import { CABINS } from "@/core/types";
 import { formatDayLabel, formatMoney, formatRelativeTime } from "@/core/format";
 import { priceAwardQuotes } from "@/core/pricing";
 import { usePriceRules } from "@/data/hooks";
 import { fill, plural, useT } from "@/i18n";
 import { cn } from "@/lib/cn";
+import { AirlineFilter } from "./airline-filter";
 import { AwardOptionCard } from "./award-option-card";
 import {
+  airlineOptions,
+  anyPromo,
   applyFilters,
   countByCabin,
   defaultFilters,
+  durationBounds,
+  layoverBounds,
   lowestCash,
+  maxStopsBound,
   OPTION_SORTS,
   type OptionFilters,
   type PricedOption,
@@ -63,11 +70,6 @@ function RowLabel({ children }: { children: string }) {
   );
 }
 
-/** Shows every flight again, keeping the sort. */
-function clearedFilters(current: OptionFilters): OptionFilters {
-  return { sort: current.sort, nonstopOnly: false, enoughSeats: false, cabin: "all" };
-}
-
 /** A chip that is on or off, as the design's "Nonstop only". */
 function ToggleChip({
   label,
@@ -107,16 +109,44 @@ function ResultsList({
   const t = useT();
   const texts = t.search.results;
   const { leg } = legSearch;
-  const [filters, setFilters] = useState<OptionFilters>(() =>
-    defaultFilters(
-      options.map((priced) => priced.option),
-      leg.cabin,
-    ),
-  );
+  const optionObjs = useMemo(() => options.map((priced) => priced.option), [options]);
+  const airlines = useMemo(() => airlineOptions(optionObjs), [optionObjs]);
+  const durationB = useMemo(() => durationBounds(optionObjs), [optionObjs]);
+  const layoverB = useMemo(() => layoverBounds(optionObjs), [optionObjs]);
+  const mostStops = useMemo(() => maxStopsBound(optionObjs), [optionObjs]);
+  const hasPromo = useMemo(() => anyPromo(optionObjs), [optionObjs]);
+  const [filters, setFilters] = useState<OptionFilters>(() => defaultFilters(optionObjs, leg.cabin));
   const shown = applyFilters(options, filters, leg.passengers);
   const lowest = lowestCash(shown);
   const cabinCounts = countByCabin(options);
   const result = legSearch.result;
+
+  /** Minutes as "6h 30m" (or "6h" on the hour) for the slider readouts. */
+  function formatHm(minutes: number): string {
+    const hours = Math.floor(minutes / 60);
+    const mins = minutes % 60;
+    return mins === 0
+      ? fill(texts.filters.hOnly, { h: hours })
+      : fill(texts.filters.hm, { h: hours, m: mins });
+  }
+
+  /** "Any stops", "Nonstop", "1 stop or fewer" … up to the most stops any option has. */
+  const stopsChips = [
+    { value: "any", label: texts.anyStops },
+    ...Array.from({ length: mostStops }, (_unused, stops) => ({
+      value: String(stops),
+      label: stops === 0 ? texts.nonstop : plural(stops, texts.maxStops),
+    })),
+  ];
+
+  /** Shows every flight again (sliders back to full span, cabin and airline cleared), keeping the sort. */
+  function resetFilters() {
+    setFilters((current) => ({
+      ...defaultFilters(optionObjs, leg.cabin),
+      cabin: "all",
+      sort: current.sort,
+    }));
+  }
 
   const countText = [
     fill(texts.count, { shown: shown.length, total: options.length }),
@@ -148,13 +178,19 @@ function ResultsList({
           options={OPTION_SORTS.map((sort) => ({ value: sort, label: texts.sorts[sort] }))}
         />
         <span aria-hidden="true" className="mx-1 h-[22px] w-px bg-border" />
-        <ToggleChip
-          label={texts.nonstopOnly}
-          pressed={filters.nonstopOnly}
-          onToggle={() =>
-            setFilters((current) => ({ ...current, nonstopOnly: !current.nonstopOnly }))
-          }
-        />
+        {mostStops > 0 ? (
+          <ChipGroup
+            label={texts.stopsFilter}
+            value={filters.maxStops === null ? "any" : String(filters.maxStops)}
+            onValueChange={(value) =>
+              setFilters((current) => ({
+                ...current,
+                maxStops: value === "any" ? null : Number(value),
+              }))
+            }
+            options={stopsChips}
+          />
+        ) : null}
         <ToggleChip
           label={texts.enoughSeats}
           pressed={filters.enoughSeats}
@@ -162,6 +198,15 @@ function ResultsList({
             setFilters((current) => ({ ...current, enoughSeats: !current.enoughSeats }))
           }
         />
+        {hasPromo ? (
+          <ToggleChip
+            label={texts.promoOnly}
+            pressed={filters.promoOnly}
+            onToggle={() =>
+              setFilters((current) => ({ ...current, promoOnly: !current.promoOnly }))
+            }
+          />
+        ) : null}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <RowLabel>{texts.cabin}</RowLabel>
@@ -181,7 +226,42 @@ function ResultsList({
             })),
           ]}
         />
+        {airlines.length > 1 ? (
+          <AirlineFilter
+            airlines={airlines}
+            value={filters.airlines}
+            onChange={(value) => setFilters((current) => ({ ...current, airlines: value }))}
+          />
+        ) : null}
       </div>
+
+      {(durationB && durationB.min < durationB.max && filters.totalMinutes) ||
+      (layoverB && layoverB.min < layoverB.max && filters.layoverMinutes) ? (
+        <div className="mt-3.5 flex flex-wrap gap-x-9 gap-y-3.5">
+          {durationB && durationB.min < durationB.max && filters.totalMinutes ? (
+            <RangeSlider
+              className="w-full max-w-[280px]"
+              label={texts.filters.duration}
+              bounds={durationB}
+              value={filters.totalMinutes}
+              step={5}
+              format={formatHm}
+              onChange={(value) => setFilters((current) => ({ ...current, totalMinutes: value }))}
+            />
+          ) : null}
+          {layoverB && layoverB.min < layoverB.max && filters.layoverMinutes ? (
+            <RangeSlider
+              className="w-full max-w-[280px]"
+              label={texts.filters.layover}
+              bounds={layoverB}
+              value={filters.layoverMinutes}
+              step={5}
+              format={formatHm}
+              onChange={(value) => setFilters((current) => ({ ...current, layoverMinutes: value }))}
+            />
+          ) : null}
+        </div>
+      ) : null}
 
       <p className="mt-4 mb-2 text-sm text-fg-muted" aria-live="polite">
         {countText}
@@ -205,7 +285,7 @@ function ResultsList({
         <MessageBox
           dashed
           title={texts.noMatchTitle}
-          action={<Button onClick={() => setFilters(clearedFilters)}>{texts.clearFilters}</Button>}
+          action={<Button onClick={resetFilters}>{texts.clearFilters}</Button>}
         />
       )}
     </>

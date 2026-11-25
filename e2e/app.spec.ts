@@ -256,8 +256,8 @@ test.describe("searching", () => {
     await expect(firstCard).toContainText(/\$[\d,]+\.\d\d/);
     await expect(found.getByText(/\d+ of \d+ flights/)).toBeVisible();
 
-    // "Nonstop only" can leave fewer flights; "Clear filters" brings them back.
-    await found.getByRole("button", { name: t.search.results.nonstopOnly }).click();
+    // The "Nonstop" stops chip can leave fewer flights; "All" cabins brings them back.
+    await found.getByRole("radio", { name: t.search.results.nonstop, exact: true }).click();
     await found.getByRole("radio", { name: new RegExp(`^${t.search.results.allCabins}`) }).click();
 
     // The return flight has its own results.

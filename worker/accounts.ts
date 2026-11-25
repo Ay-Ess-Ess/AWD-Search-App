@@ -10,7 +10,6 @@ import type {
   MachineBlock,
 } from "../src/core/award-search";
 import { canSearchWith, hasLiveSearch } from "../src/core/award-search";
-import { WORKER_CONFIG } from "./config";
 import { changeState, profileDir, readState, type StoredAccount } from "./store";
 
 /** The airline an account is for when none was saved (accounts predate the choice). */
@@ -22,6 +21,18 @@ const windowCloseTimes = new Map<string, number>();
 export function setWindowCloseTime(accountId: string, at: number | null): void {
   if (at === null) windowCloseTimes.delete(accountId);
   else windowCloseTimes.set(accountId, at);
+}
+
+/** Which accounts have a real browser window open right now (set by sessions.ts). */
+const openWindows = new Set<string>();
+
+export function setWindowOpen(accountId: string, open: boolean): void {
+  if (open) {
+    openWindows.add(accountId);
+  } else {
+    openWindows.delete(accountId);
+    windowCloseTimes.delete(accountId);
+  }
 }
 
 /** Today on the worker computer, e.g. "2026-11-13". */
@@ -41,6 +52,7 @@ export function toPublicAccount(account: StoredAccount): AwardAccount {
     // Accounts saved before airlines were chosen are United accounts.
     airlineCode: account.airlineCode ?? DEFAULT_AIRLINE_CODE,
     searchesToday: countedDay === today() ? countOnDay : 0,
+    windowOpen: openWindows.has(account.id),
     windowClosesAt: closesAt === undefined ? null : new Date(closesAt).toISOString(),
   };
 }
@@ -147,8 +159,7 @@ export function resetInterruptedSignIns(): Promise<void> {
 /** The usable account that searched longest ago, or null when there is none. */
 export function pickAccount(): AwardAccount | null {
   const usable = listAccounts().filter(
-    (account) =>
-      hasLiveSearch(account.airlineCode) && canSearchWith(account, WORKER_CONFIG.dailyLimit),
+    (account) => hasLiveSearch(account.airlineCode) && canSearchWith(account),
   );
   usable.sort((a, b) => (a.lastSearchAt ?? "").localeCompare(b.lastSearchAt ?? ""));
   return usable[0] ?? null;
@@ -161,5 +172,21 @@ export function machineBlock(): MachineBlock | null {
 export function setMachineBlock(block: MachineBlock | null): Promise<void> {
   return changeState((draft) => {
     draft.machineBlock = block;
+  });
+}
+
+/** The idle-close delay for windows, in minutes (the admin can change it). */
+export function idleMinutes(): number {
+  return readState().idleMinutes;
+}
+
+/** The idle-close delay in milliseconds, for the window timers in sessions.ts. */
+export function idleMs(): number {
+  return readState().idleMinutes * 60_000;
+}
+
+export function setIdleMinutes(minutes: number): Promise<void> {
+  return changeState((draft) => {
+    draft.idleMinutes = minutes;
   });
 }

@@ -11,41 +11,64 @@ import type { AwardAccount, MachineBlock } from "../src/core/award-search";
 import { WORKER_CONFIG } from "./config";
 
 /** An account as saved: the daily count is kept with the day it belongs to. */
-export interface StoredAccount extends Omit<AwardAccount, "searchesToday" | "windowClosesAt"> {
+export interface StoredAccount
+  extends Omit<AwardAccount, "searchesToday" | "windowOpen" | "windowClosesAt"> {
   countedDay: string | null;
   countOnDay: number;
 }
 
 interface StoredState {
-  version: 3;
+  version: 4;
   accounts: StoredAccount[];
   machineBlock: MachineBlock | null;
+  /** How long a window stays open without a search before it closes, in minutes. */
+  idleMinutes: number;
 }
 
 const STATE_FILE = join(WORKER_CONFIG.dataDir, "state.json");
 
-let state: StoredState = { version: 3, accounts: [], machineBlock: null };
+/** The idle-close delay a brand-new (or older) state starts with. */
+const DEFAULT_IDLE_MINUTES = WORKER_CONFIG.defaultIdleMinutes;
+
+let state: StoredState = {
+  version: 4,
+  accounts: [],
+  machineBlock: null,
+  idleMinutes: DEFAULT_IDLE_MINUTES,
+};
 let writing: Promise<void> = Promise.resolve();
 
 /**
  * Older versions stored a member number and password (version 2) or had no
- * messages (version 1). Both become accounts that a person signs in to by
- * hand; any saved password is dropped.
+ * messages (version 1); both become accounts a person signs in to by hand, and
+ * any saved password is dropped. Version 3 had no stored idle delay, so it gets
+ * the default. Anything newer than we know is refused.
  */
-function upgrade(saved: { version: number; accounts: unknown[] }): StoredState | null {
-  if (saved.version === 3) return saved as StoredState;
-  if (saved.version !== 1 && saved.version !== 2) return null;
-  const accounts = (saved.accounts as Array<Record<string, unknown>>).map((old) => {
-    const { credentials, memberHint, ...account } = old;
-    void credentials;
-    void memberHint;
-    return {
-      ...account,
-      state: account.state === "banned" ? "banned" : "needs_sign_in",
-      signInMessage: null,
-    } as unknown as StoredAccount;
-  });
-  return { version: 3, accounts, machineBlock: null };
+function upgrade(saved: {
+  version: number;
+  accounts: unknown[];
+  machineBlock?: MachineBlock | null;
+  idleMinutes?: unknown;
+}): StoredState | null {
+  if (![1, 2, 3, 4].includes(saved.version)) return null;
+  const accounts =
+    saved.version === 1 || saved.version === 2
+      ? (saved.accounts as Array<Record<string, unknown>>).map((old) => {
+          const { credentials, memberHint, ...account } = old;
+          void credentials;
+          void memberHint;
+          return {
+            ...account,
+            state: account.state === "banned" ? "banned" : "needs_sign_in",
+            signInMessage: null,
+          } as unknown as StoredAccount;
+        })
+      : (saved.accounts as StoredAccount[]);
+  const idleMinutes =
+    typeof saved.idleMinutes === "number" && saved.idleMinutes > 0
+      ? saved.idleMinutes
+      : DEFAULT_IDLE_MINUTES;
+  return { version: 4, accounts, machineBlock: saved.machineBlock ?? null, idleMinutes };
 }
 
 export async function loadStore(): Promise<void> {
@@ -59,7 +82,7 @@ export async function loadStore(): Promise<void> {
     if (upgraded) {
       state = upgraded;
       // Saves the upgrade at once, so an old saved password leaves the disk now.
-      if (saved.version !== 3) await changeState(() => undefined);
+      if (saved.version !== 4) await changeState(() => undefined);
     }
   } catch {
     // First start: nothing saved yet.

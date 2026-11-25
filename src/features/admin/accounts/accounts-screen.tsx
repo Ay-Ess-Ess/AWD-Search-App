@@ -35,10 +35,9 @@ import { useReportError } from "@/lib/use-report-error";
 import { AccountRow, type AccountRequest } from "./account-row";
 import { AddAccountDialog } from "./add-account-dialog";
 import { CredentialsDialog } from "./credentials-dialog";
+import { IdleSetting } from "./idle-setting";
 
 type ConfirmRequest = Extract<AccountRequest, { kind: "clear_ban" | "remove" }>;
-
-const MINUTES_PER_HOUR = 60;
 
 export function AccountsScreen() {
   const t = useT();
@@ -128,7 +127,7 @@ export function AccountsScreen() {
         />
       );
     }
-    const { accounts, dailyLimit } = status.data.worker;
+    const { accounts } = status.data.worker;
     if (accounts.length === 0) {
       return <EmptyState title={texts.empty.title} description={texts.empty.body} />;
     }
@@ -161,7 +160,6 @@ export function AccountsScreen() {
                   <AccountRow
                     key={account.id}
                     account={account}
-                    dailyLimit={dailyLimit}
                     liveSearch={live}
                     now={now}
                     busy={working === account.id}
@@ -186,12 +184,7 @@ export function AccountsScreen() {
 
   return (
     <>
-      <PageHeader
-        title={texts.title}
-        description={fill(texts.description, {
-          hours: status.data?.online ? status.data.worker.idleMinutes / MINUTES_PER_HOUR : 2,
-        })}
-      />
+      <PageHeader title={texts.title} description={texts.description} />
 
       {machineBlock !== null ? (
         <Banner tone="danger" title={texts.machineBlocked.title}>
@@ -205,8 +198,9 @@ export function AccountsScreen() {
       ) : null}
 
       {status.data?.online ? (
-        <div className="flex justify-end">
-          <Button variant="primary" className="min-h-11" onClick={() => setAddOpen(true)}>
+        <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+          <IdleSetting idleMinutes={status.data.worker.idleMinutes} />
+          <Button variant="primary" className="ml-auto min-h-11" onClick={() => setAddOpen(true)}>
             <Plus className="size-[18px]" aria-hidden="true" />
             {texts.form.add}
           </Button>

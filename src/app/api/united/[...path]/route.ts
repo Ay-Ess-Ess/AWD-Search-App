@@ -39,6 +39,7 @@ const MAX_BODY_LENGTH = 10_000;
 
 const ALLOWED: ReadonlyArray<{ method: string; path: RegExp }> = [
   { method: "GET", path: /^status$/ },
+  { method: "POST", path: /^settings$/ },
   { method: "POST", path: /^accounts$/ },
   { method: "DELETE", path: /^accounts\/[\w-]{1,64}$/ },
   { method: "POST", path: /^accounts\/[\w-]{1,64}\/(sign-in|close-window|clear-ban|code)$/ },

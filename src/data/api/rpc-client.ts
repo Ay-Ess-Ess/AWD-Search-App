@@ -6,6 +6,7 @@
  */
 import { RPC_PATH, TIME_ZONE_HEADER } from "@/core/api-protocol";
 import { AppError, isAppErrorCode } from "@/core/errors";
+import { API_BASE_URL } from "@/lib/env";
 import type { DataSource } from "../ports";
 
 /** The parts of the data contract the API answers (see src/server/rpc/define.ts). */
@@ -27,7 +28,7 @@ export async function readAnswer(response: Response): Promise<unknown> {
 async function call(area: string, method: string, args: unknown[]): Promise<unknown> {
   let response: Response;
   try {
-    response = await fetch(`${RPC_PATH}/${area}/${method}`, {
+    response = await fetch(`${API_BASE_URL}${RPC_PATH}/${area}/${method}`, {
       method: "POST",
       headers: {
         "content-type": "application/json",

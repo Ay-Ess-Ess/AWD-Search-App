@@ -19,6 +19,7 @@ import { flushSync } from "react-dom";
 import { toIsoDate } from "@/core/format";
 import { sameTrip } from "@/core/trips";
 import type { Airline, Search, SearchQuery } from "@/core/types";
+import { AccountsAlert } from "@/features/admin/dashboard/accounts-alert";
 import { useT } from "@/i18n";
 import { useNow } from "@/lib/use-now";
 import { AirlineButtons } from "./airline-buttons";
@@ -118,6 +119,9 @@ export function SearchScreen() {
 
   return (
     <div className="mx-auto w-full max-w-[1120px] px-[clamp(14px,3vw,28px)] pt-[clamp(22px,4.5vw,52px)] pb-14">
+      {/* Admin-only: banned / OTP / offline account problems, where searches
+          actually happen. Renders null for members and when all is well. */}
+      <AccountsAlert className="mb-6" />
       <h1 className="m-0 max-w-[16ch] text-[clamp(32px,5.6vw,58px)] leading-[1.16] font-extrabold tracking-[-0.035em] text-balance">
         {t.search.hero.before}{" "}
         <span className="inline-block rounded-lg bg-accent px-[0.14em] pt-[0.04em] pb-[0.08em] leading-none text-on-accent">

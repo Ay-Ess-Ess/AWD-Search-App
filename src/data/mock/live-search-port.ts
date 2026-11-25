@@ -15,14 +15,13 @@ import type { LiveSearchPort } from "../ports";
 import { simulateCapturedOptions } from "./capture";
 import type { MockStore } from "./store";
 
-const DEMO_DAILY_LIMIT = 60;
-const DEMO_IDLE_MINUTES = 120;
+const DEMO_IDLE_MINUTES = 60;
 const MS_PER_MINUTE = 60_000;
 const DEMO_LABELS = ["Demo account 1", "Demo account 2"];
 
-/** When a window used at `now` would close. */
-function idleEnd(now: Date): string {
-  return new Date(now.getTime() + DEMO_IDLE_MINUTES * MS_PER_MINUTE).toISOString();
+/** When a window used at `now` would close, given the idle delay in minutes. */
+function idleEnd(now: Date, minutes: number): string {
+  return new Date(now.getTime() + minutes * MS_PER_MINUTE).toISOString();
 }
 
 export interface LiveSearchPortOptions {
@@ -36,6 +35,7 @@ function newAccount(
   createdAt: Date,
   signedIn: boolean,
   airlineCode: string,
+  idleMinutes: number,
 ): AwardAccount {
   return {
     id,
@@ -49,7 +49,8 @@ function newAccount(
     signedInAt: signedIn ? createdAt.toISOString() : null,
     lastSearchAt: null,
     searchesToday: 0,
-    windowClosesAt: signedIn ? idleEnd(createdAt) : null,
+    windowOpen: signedIn,
+    windowClosesAt: signedIn ? idleEnd(createdAt, idleMinutes) : null,
     createdAt: createdAt.toISOString(),
   };
 }
@@ -68,12 +69,14 @@ export function createLiveSearchPort(
 ): LiveSearchPort {
   // Created on first use, with the store's clock.
   let accounts: AwardAccount[] | null = null;
+  // The window-close delay, in minutes; an admin can change it (demo only).
+  let idleMinutes = DEMO_IDLE_MINUTES;
   // Saved sign-ins, account id → email (the demo keeps no real password).
   const credentials = new Map<Id, string>();
 
   function accountsAt(now: Date): AwardAccount[] {
     accounts ??= DEMO_LABELS.map((label, index) =>
-      newAccount(`demo-account-${index + 1}`, label, now, true, "united"),
+      newAccount(`demo-account-${index + 1}`, label, now, true, "united", idleMinutes),
     );
     return accounts;
   }
@@ -100,7 +103,7 @@ export function createLiveSearchPort(
       if (!hasLiveSearch(prepared.airline.code)) return noAccount();
 
       const usable = accountsAt(prepared.now)
-        .filter((account) => canSearchWith(account, DEMO_DAILY_LIMIT))
+        .filter((account) => canSearchWith(account))
         .sort((a, b) => (a.lastSearchAt ?? "").localeCompare(b.lastSearchAt ?? ""));
       const account = usable[0];
       if (account === undefined) return noAccount();
@@ -108,7 +111,8 @@ export function createLiveSearchPort(
       const searchedAt = prepared.now.toISOString();
       account.lastSearchAt = searchedAt;
       account.searchesToday += 1;
-      account.windowClosesAt = idleEnd(prepared.now);
+      account.windowOpen = true;
+      account.windowClosesAt = idleEnd(prepared.now, idleMinutes);
 
       // The same flight always "finds" the same options.
       const search: Search = {
@@ -137,8 +141,7 @@ export function createLiveSearchPort(
         worker: {
           accounts: structuredClone(accountsAt(call.now)).map(withCredentialEmail),
           machineBlock: null,
-          dailyLimit: DEMO_DAILY_LIMIT,
-          idleMinutes: DEMO_IDLE_MINUTES,
+          idleMinutes,
         },
       })),
 
@@ -146,7 +149,7 @@ export function createLiveSearchPort(
       store.read("accounts.manage", (call) => {
         const trimmed = label.trim();
         if (trimmed === "") throw new AppError("invalid_input");
-        const account = newAccount(call.newId(), trimmed, call.now, false, airlineCode);
+        const account = newAccount(call.newId(), trimmed, call.now, false, airlineCode, idleMinutes);
         accountsAt(call.now).push(account);
         return withCredentialEmail(account);
       }),
@@ -167,7 +170,8 @@ export function createLiveSearchPort(
         account.state = "ready";
         account.signInMessage = null;
         account.signedInAt = call.now.toISOString();
-        account.windowClosesAt = idleEnd(call.now);
+        account.windowOpen = true;
+        account.windowClosesAt = idleEnd(call.now, idleMinutes);
       }),
 
     // The demo never really asks for a code; accept one and sign the account in.
@@ -179,12 +183,15 @@ export function createLiveSearchPort(
         account.state = "ready";
         account.signInMessage = null;
         account.signedInAt = call.now.toISOString();
-        account.windowClosesAt = idleEnd(call.now);
+        account.windowOpen = true;
+        account.windowClosesAt = idleEnd(call.now, idleMinutes);
       }),
 
     closeWindow: (accountId: Id) =>
       store.read("accounts.manage", (call) => {
-        findAccount(accountsAt(call.now), accountId).windowClosesAt = null;
+        const account = findAccount(accountsAt(call.now), accountId);
+        account.windowOpen = false;
+        account.windowClosesAt = null;
       }),
 
     clearBan: (accountId: Id) =>
@@ -194,6 +201,8 @@ export function createLiveSearchPort(
         account.bannedReason = null;
         account.bannedAt = null;
         account.bannedMessage = null;
+        account.windowOpen = false;
+        account.windowClosesAt = null;
       }),
 
     setCredentials: (accountId: Id, email: string, password: string) =>
@@ -208,6 +217,11 @@ export function createLiveSearchPort(
       store.read("accounts.manage", (call) => {
         findAccount(accountsAt(call.now), accountId);
         credentials.delete(accountId);
+      }),
+
+    setIdleMinutes: (minutes: number) =>
+      store.read("accounts.manage", () => {
+        idleMinutes = minutes;
       }),
   };
 }
