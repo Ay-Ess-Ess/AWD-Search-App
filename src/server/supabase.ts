@@ -2,27 +2,19 @@ import "server-only";
 
 /**
  * The two ways the server talks to Supabase Auth:
- *  - `sessionAuth()` acts for the person making the request: it reads their
- *    sign-in cookies (and refreshes them when needed);
+ *  - `sessionAuth()` acts for the person making the request: it verifies the
+ *    Supabase access token they send in the Authorization header (see
+ *    session.ts), with a stateless client that keeps no session of its own;
  *  - `adminAuth()` uses the secret key to create, change and remove team
  *    accounts. It must never be reachable from a browser.
  */
-import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
-import { cookies } from "next/headers";
 import { serverEnv } from "./env";
 
-export async function sessionAuth() {
-  const cookieStore = await cookies();
-  const client = createServerClient(serverEnv.supabaseUrl(), serverEnv.publishableKey(), {
-    cookies: {
-      getAll: () => cookieStore.getAll(),
-      setAll: (cookiesToSet) => {
-        for (const { name, value, options } of cookiesToSet) {
-          cookieStore.set(name, value, options);
-        }
-      },
-    },
+export function sessionAuth() {
+  const client = createClient(serverEnv.supabaseUrl(), serverEnv.publishableKey(), {
+    // No session of its own: the token to verify is passed to getClaims().
+    auth: { persistSession: false, autoRefreshToken: false },
   });
   return client.auth;
 }

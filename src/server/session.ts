@@ -2,7 +2,7 @@ import "server-only";
 
 /**
  * Who is making the request. Supabase Auth proves who the person is (the
- * signed token in their cookies); the `profiles` table says whether they are
+ * signed token in their Authorization header); the `profiles` table says whether they are
  * on the team and with which role. Somebody removed from the team has no
  * profile any more and counts as signed out.
  */
@@ -14,10 +14,18 @@ import { toUser, type ProfileRow } from "./rows";
 import { sessionAuth } from "./supabase";
 
 /** The signed-in team member, or null. */
-export async function signedInUser(): Promise<User | null> {
-  const auth = await sessionAuth();
+/** The Supabase access token from a request's Authorization header, or null. */
+export function bearerToken(request: Request): string | null {
+  const header = request.headers.get("authorization");
+  const match = header === null ? null : /^Bearer\s+(.+)$/i.exec(header.trim());
+  return match === null ? null : match[1];
+}
+
+/** The signed-in team member, or null. `token` is their Supabase access token. */
+export async function signedInUser(token: string | null): Promise<User | null> {
+  if (token === null) return null;
   // Checks the token's signature; a forged or expired token gives an error.
-  const { data, error } = await auth.getClaims();
+  const { data, error } = await sessionAuth().getClaims(token);
   if (error !== null || data === null) return null;
 
   const [row] = await db()<ProfileRow[]>`
@@ -36,8 +44,8 @@ export async function signedInUser(): Promise<User | null> {
 }
 
 /** The signed-in team member. Rejects with "unauthenticated" when there is none. */
-export async function requireUser(): Promise<User> {
-  const user = await signedInUser();
+export async function requireUser(token: string | null): Promise<User> {
+  const user = await signedInUser(token);
   if (user === null) throw new AppError("unauthenticated");
   return user;
 }

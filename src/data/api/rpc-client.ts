@@ -8,6 +8,7 @@ import { RPC_PATH, TIME_ZONE_HEADER } from "@/core/api-protocol";
 import { AppError, isAppErrorCode } from "@/core/errors";
 import { API_BASE_URL } from "@/lib/env";
 import type { DataSource } from "../ports";
+import { authToken } from "./supabase-browser";
 
 /** The parts of the data contract the API answers (see src/server/rpc/define.ts). */
 type ApiAreas = Pick<
@@ -26,14 +27,17 @@ export async function readAnswer(response: Response): Promise<unknown> {
 }
 
 async function call(area: string, method: string, args: unknown[]): Promise<unknown> {
+  const token = await authToken();
+  const headers: Record<string, string> = {
+    "content-type": "application/json",
+    [TIME_ZONE_HEADER]: Intl.DateTimeFormat().resolvedOptions().timeZone,
+  };
+  if (token !== null) headers.authorization = `Bearer ${token}`;
   let response: Response;
   try {
     response = await fetch(`${API_BASE_URL}${RPC_PATH}/${area}/${method}`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        [TIME_ZONE_HEADER]: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      },
+      headers,
       body: JSON.stringify({ args }),
     });
   } catch {

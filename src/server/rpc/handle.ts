@@ -13,7 +13,7 @@ import type { z } from "zod";
 import { TIME_ZONE_HEADER } from "@/core/api-protocol";
 import { AppError, type AppErrorCode } from "@/core/errors";
 import type { Permission } from "@/core/permissions";
-import { requirePermission, requireUser } from "../session";
+import { bearerToken, requirePermission, requireUser } from "../session";
 import type { Call } from "./define";
 import { RPC_TABLE } from "./table";
 
@@ -80,7 +80,7 @@ export async function handleRpc(
       throw new AppError("invalid_input");
     }
 
-    const user = await requireUser();
+    const user = await requireUser(bearerToken(request));
     requirePermission(user, method.permission);
 
     const body: unknown = await request.json().catch(() => null);

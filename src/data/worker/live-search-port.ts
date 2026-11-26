@@ -16,6 +16,7 @@ import { AppError } from "@/core/errors";
 import type { Permission } from "@/core/permissions";
 import type { Id, LegQuery } from "@/core/types";
 import { API_BASE_URL } from "@/lib/env";
+import { authToken } from "../api/supabase-browser";
 import type { LiveSearchPort } from "../ports";
 
 const API = `${API_BASE_URL}/api/united`;
@@ -42,11 +43,15 @@ async function callWorker(
   timeoutMs: number,
   body?: unknown,
 ): Promise<Answer | null> {
+  const token = await authToken();
+  const headers: Record<string, string> = {};
+  if (body !== undefined) headers["content-type"] = "application/json";
+  if (token !== null) headers.authorization = `Bearer ${token}`;
   let response: Response;
   try {
     response = await fetch(`${API}/${path}`, {
       method,
-      headers: body === undefined ? undefined : { "content-type": "application/json" },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     });
@@ -100,7 +105,10 @@ export function createWorkerLiveSearchPort(authorize: Authorize): LiveSearchPort
 
     async addAccount(label: string, airlineCode: string): Promise<AwardAccount> {
       await authorize("accounts.manage");
-      const answer = await callWorker("POST", "accounts", ACTION_TIMEOUT_MS, { label, airlineCode });
+      const answer = await callWorker("POST", "accounts", ACTION_TIMEOUT_MS, {
+        label,
+        airlineCode,
+      });
       requireSuccess(answer);
       return (answer as Answer).body as AwardAccount;
     },
@@ -117,7 +125,9 @@ export function createWorkerLiveSearchPort(authorize: Authorize): LiveSearchPort
 
     async setIdleMinutes(minutes: number): Promise<void> {
       await authorize("accounts.manage");
-      requireSuccess(await callWorker("POST", "settings", ACTION_TIMEOUT_MS, { idleMinutes: minutes }));
+      requireSuccess(
+        await callWorker("POST", "settings", ACTION_TIMEOUT_MS, { idleMinutes: minutes }),
+      );
     },
   };
 }
