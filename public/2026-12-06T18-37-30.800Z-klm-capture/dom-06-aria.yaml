@@ -1,0 +1,25 @@
+- main:
+  - dialog "Main menu":
+    - banner:
+      - link "???Skip to main???":
+        - /url: "#main-content-sticky-spacer"
+      - link "home":
+        - /url: https://www.klm.nl/exchange/deeplink?country=US&language=en&target=/home
+        - img "home"
+      - button "Back" [expanded]
+      - heading "Log in" [level=1]
+    - main:
+      - text: If this account exists, we’ve sent a one-time PIN to the e-mail address associated with it. Please enter the PIN code below.
+      - textbox
+      - textbox
+      - textbox
+      - textbox
+      - textbox
+      - textbox
+      - switch "Keep me logged in"
+      - text: Keep me logged in
+      - paragraph: Use this option only on your personal devices.
+      - button "Log in" [disabled]: Continue
+      - separator
+      - text: Didn't receive the code? Please check your spam folder or request another code in 60 seconds.
+    - contentinfo

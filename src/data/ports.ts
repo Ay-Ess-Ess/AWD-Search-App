@@ -143,11 +143,13 @@ export interface DashboardPort {
  */
 export interface LiveSearchPort {
   /**
-   * Searches one flight on the airline's own site. Whatever the airline does
-   * (a ban, a sign-out, a refusal) comes back as `{ ok: false, reason }`;
-   * the promise only rejects for permission problems.
+   * Searches one flight on the airline's own site. `airlineCode` is the
+   * airline's `code` (e.g. "united", "qatar"); the worker runs every airline and
+   * picks an account of that airline. Whatever the airline does (a ban, a
+   * sign-out, a refusal) comes back as `{ ok: false, reason }`; the promise only
+   * rejects for permission problems.
    */
-  searchLeg(airlineId: Id, leg: LegQuery): Promise<AwardSearchResult>;
+  searchLeg(airlineCode: string, leg: LegQuery): Promise<AwardSearchResult>;
   /** The accounts and the worker's state. Needs "accounts.manage". */
   getStatus(): Promise<LiveSearchStatus>;
   /**
@@ -189,6 +191,20 @@ export interface LiveSearchPort {
    * the worker closes it, in minutes (1–1440). Needs "accounts.manage".
    */
   setIdleMinutes(minutes: number): Promise<void>;
+  /**
+   * Sets how many account windows may run a search at the same time
+   * (MIN_CONCURRENT_SEARCHES–MAX_CONCURRENT_SEARCHES). One window still runs one
+   * search at a time, so the real limit is the smaller of this and the number of
+   * ready accounts. Needs "accounts.manage".
+   */
+  setMaxConcurrentSearches(max: number): Promise<void>;
+  /**
+   * Sets how many searches ONE account may run at the same time, each in its own
+   * tab of that account's window (MIN_SEARCHES_PER_ACCOUNT–MAX_SEARCHES_PER_ACCOUNT).
+   * Above 1 lets a round trip search both legs together on one account. Needs
+   * "accounts.manage".
+   */
+  setMaxSearchesPerAccount(max: number): Promise<void>;
 }
 
 /** Controls that exist only to explore the product with demo data. */

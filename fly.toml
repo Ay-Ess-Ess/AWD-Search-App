@@ -1,0 +1,45 @@
+# Fly.io config for the Milepost backend API.
+#
+#   First time:   fly launch --no-deploy        (reuses this file and Dockerfile)
+#   Set secrets:  fly secrets set POSTGRES_URL=... POSTGRES_URL_NON_POOLING=... \
+#                   SUPABASE_URL=... SUPABASE_SECRET_KEY=... \
+#                   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=... \
+#                   UNITED_CREDENTIALS_KEY=... UNITED_WORKER_SECRET=... \
+#                   UNITED_WORKER_URL=http://100.x.y.z:4100 ALLOWED_ORIGIN=https://your-site
+#   Deploy:       fly deploy
+#
+# Secrets never go in this file. See docs/going-live.md (Phase 6).
+
+app = "milepost-api"            # change to your Fly app name
+primary_region = "iad"          # pick one near your users: `fly platform regions`
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  NODE_ENV = "production"
+  # NEXT_PUBLIC_DATA_SOURCE must be "api" or the backend refuses to start. It is
+  # derived from NEXT_PUBLIC_SUPABASE_URL, so once that is set you can omit this.
+  NEXT_PUBLIC_DATA_SOURCE = "api"
+  # ALLOWED_ORIGIN (your website origin, comma-separated for several) can live
+  # here too — it is not a secret. Example:
+  # ALLOWED_ORIGIN = "https://milepost.vercel.app"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_start_machines = true
+  auto_stop_machines = "suspend"
+  min_machines_running = 1       # keep one warm (no cold starts); set 0 to save money
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/session"        # returns {"data":null} without a token — a cheap liveness probe
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"               # 256mb is likely enough; the API holds no browser

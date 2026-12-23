@@ -83,6 +83,10 @@ export interface AwardWorkerStatus {
   machineBlock: MachineBlock | null;
   /** How long a window stays open without a search before it closes, in minutes. */
   idleMinutes: number;
+  /** How many account windows may run a search at the same time (the admin sets this). */
+  maxConcurrentSearches: number;
+  /** How many searches one account may run at once, each in its own tab (admin-set). */
+  maxSearchesPerAccount: number;
 }
 
 /**
@@ -125,6 +129,31 @@ export type AwardSearchResult =
 
 export const MAX_ACCOUNT_LABEL_LENGTH = 60;
 
+/**
+ * How many account windows may run a search at the same time, worker-wide (the
+ * admin sets it in Admin → Accounts). One window still runs one search at a
+ * time, so the real limit is the smaller of this and the number of ready
+ * accounts; raising it only helps when several accounts (or airlines) can search
+ * at once. The default is deliberately generous — the account count is the usual
+ * brake.
+ */
+export const MIN_CONCURRENT_SEARCHES = 1;
+export const MAX_CONCURRENT_SEARCHES = 20;
+export const DEFAULT_CONCURRENT_SEARCHES = 10;
+
+/**
+ * How many searches ONE account may run at the same time, each in its own tab of
+ * that account's window (they share the one sign-in). 1 keeps the old
+ * one-search-at-a-time behaviour; above 1 lets a round trip search both legs
+ * together on a single account. Kept small on purpose: parallel requests from one
+ * loyalty session are more bot-like and heavier on the search computer, so the
+ * scheduler still prefers to spread searches across different accounts first and
+ * only opens an extra tab when no other account is free.
+ */
+export const MIN_SEARCHES_PER_ACCOUNT = 1;
+export const MAX_SEARCHES_PER_ACCOUNT = 4;
+export const DEFAULT_SEARCHES_PER_ACCOUNT = 2;
+
 /** True when the account can run a search now (it may still have to wait its turn). */
 export function canSearchWith(account: AwardAccount): boolean {
   return account.state === "ready";
@@ -140,8 +169,17 @@ export function accountsAwaitingCode(status: AwardWorkerStatus): AwardAccount[] 
   return status.accounts.filter((account) => account.state === "awaiting_code");
 }
 
-/** Airlines whose award search the worker can run (by `Airline.code`). */
-const LIVE_SEARCH_AIRLINES: ReadonlySet<string> = new Set(["united"]);
+/**
+ * Airlines whose award search the worker can run (by `Airline.code`). An airline
+ * joins the live-search rotation by adding its own line here once its connector
+ * is ready — one line per airline so separate work does not clash.
+ */
+const LIVE_SEARCH_AIRLINES: ReadonlySet<string> = new Set([
+  "united",
+  "qatar",
+  "aircanada",
+  "klm",
+]);
 
 export function hasLiveSearch(airlineCode: string): boolean {
   return LIVE_SEARCH_AIRLINES.has(airlineCode);

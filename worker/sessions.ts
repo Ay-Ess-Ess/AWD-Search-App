@@ -1,18 +1,30 @@
 /**
- * One open Chrome window per signed-in account, reused by every search: a
- * search changes the search in the same tab instead of opening a new
- * window. A window closes after the idle delay without searches (one hour by
- * default; an admin can change it in Admin → Accounts). United's session stays
- * in the account's Chrome profile, so the next search opens the window again,
- * usually still signed in.
+ * One open Chrome window per signed-in account, reused by every search. A search
+ * leases a tab in that window, runs there, and frees it; a slow search can run in
+ * one tab while another search of the same account runs in a second tab, all
+ * sharing the one sign-in (the window cap and the per-account cap limit how many
+ * run at once). The window closes after the idle delay without searches (one hour
+ * by default; an admin can change it in Admin → Accounts). The airline's session
+ * stays in the account's Chrome profile, so the next search opens the window
+ * again, usually still signed in.
  */
 import type { BrowserContext, Page } from "@playwright/test";
 import { idleMs, setWindowCloseTime, setWindowOpen } from "./accounts";
 import { firstPage, openAccountWindow } from "./browser";
 
+interface TabSlot {
+  page: Page;
+  busy: boolean;
+}
+
 interface Session {
   context: BrowserContext;
-  page: Page;
+  /**
+   * tabs[0] is the primary tab: the sign-in and session anchor, kept for the
+   * life of the window. The rest are extra search tabs, opened on demand when
+   * every tab is busy and closed again when their search frees them.
+   */
+  tabs: TabSlot[];
   timer: ReturnType<typeof setTimeout> | null;
 }
 
@@ -29,25 +41,72 @@ function forget(accountId: string, session: Session): void {
 async function open(accountId: string): Promise<Session> {
   const context = await openAccountWindow(accountId);
   const page = await firstPage(context);
-  const session: Session = { context, page, timer: null };
+  const session: Session = { context, tabs: [{ page, busy: false }], timer: null };
   sessions.set(accountId, session);
   setWindowOpen(accountId, true);
   context.on("close", () => forget(accountId, session));
-  // Closing the tab by hand ends the session too.
+  // Closing the primary tab by hand ends the whole session.
   page.on("close", () => void closeWindow(accountId));
   return session;
 }
 
-/** The account's open tab, opening the window first when needed. */
-export async function tabFor(accountId: string): Promise<Page> {
+/** The account's live session, opening the window first when needed. */
+async function ensureSession(accountId: string): Promise<Session> {
   const existing = sessions.get(accountId);
-  if (existing && !existing.page.isClosed()) return existing.page;
+  if (existing && !existing.tabs[0].page.isClosed()) return existing;
   let pending = opening.get(accountId);
   if (!pending) {
     pending = open(accountId).finally(() => opening.delete(accountId));
     opening.set(accountId, pending);
   }
-  return (await pending).page;
+  return pending;
+}
+
+/** The account's primary tab, opening the window first when needed. */
+export async function tabFor(accountId: string): Promise<Page> {
+  return (await ensureSession(accountId)).tabs[0].page;
+}
+
+/**
+ * Leases a free tab of the account's window for one piece of work (a search or a
+ * sign-in), opening a new tab when every existing one is busy so an account can
+ * run several searches at once (each tab shares the one sign-in). Always pair a
+ * lease with releaseTab, e.g. in a finally block.
+ */
+export async function leaseTab(accountId: string): Promise<Page> {
+  const session = await ensureSession(accountId);
+  // Hold the window open while any tab is in use; keepOpen restarts the clock.
+  if (session.timer) {
+    clearTimeout(session.timer);
+    session.timer = null;
+  }
+  const free = session.tabs.find((slot) => !slot.busy && !slot.page.isClosed());
+  if (free) {
+    free.busy = true;
+    return free.page;
+  }
+  const page = await session.context.newPage();
+  const slot: TabSlot = { page, busy: true };
+  session.tabs.push(slot);
+  // Closing an extra tab by hand just drops it; only the primary ends the session.
+  page.on("close", () => {
+    const current = sessions.get(accountId);
+    if (current) current.tabs = current.tabs.filter((candidate) => candidate !== slot);
+  });
+  return page;
+}
+
+/** Frees a leased tab. Extra tabs are closed to save memory; the primary stays open. */
+export function releaseTab(accountId: string, page: Page): void {
+  const session = sessions.get(accountId);
+  if (!session) return;
+  const index = session.tabs.findIndex((slot) => slot.page === page);
+  if (index < 0) return;
+  session.tabs[index].busy = false;
+  if (index > 0) {
+    session.tabs.splice(index, 1);
+    void page.close().catch(() => undefined);
+  }
 }
 
 /** Starts the idle clock again: the window closes after idleMs without another search. */

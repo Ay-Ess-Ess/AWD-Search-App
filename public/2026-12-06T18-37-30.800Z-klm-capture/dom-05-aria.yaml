@@ -1,0 +1,17 @@
+- main:
+  - dialog "Main menu":
+    - banner:
+      - link "???Skip to main???":
+        - /url: "#main-content-sticky-spacer"
+      - link "home":
+        - /url: https://www.klm.nl/exchange/deeplink?country=US&language=en&target=/home
+        - img "home"
+      - button "Back" [expanded]
+      - heading "Log in" [level=1]
+    - main:
+      - text: Log in faster from this device next time Face ID or Fingerprint Faster, secure login using this device Fast and easy login No password or one-time PIN code required Improved security Or Authenticator App Secure login using any device Continue to
+      - strong: enter your password
+      - text: to confirm it’s you.
+      - button "Log in": Continue
+      - button "Skip": No, skip for now
+    - contentinfo

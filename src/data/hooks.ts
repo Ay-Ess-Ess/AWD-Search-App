@@ -205,8 +205,8 @@ export function useLiveSearchStatus(enabled = true) {
 export function useSearchFlight() {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (input: { airlineId: Id; leg: LegQuery }) =>
-      getDataSource().liveSearch.searchLeg(input.airlineId, input.leg),
+    mutationFn: (input: { airlineCode: string; leg: LegQuery }) =>
+      getDataSource().liveSearch.searchLeg(input.airlineCode, input.leg),
     onSettled: () => reload(client, ["liveSearch"]),
   });
 }
@@ -287,6 +287,24 @@ export function useSetIdleMinutes() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (minutes: number) => getDataSource().liveSearch.setIdleMinutes(minutes),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
+/** Sets how many account windows may run a search at the same time. */
+export function useSetMaxConcurrentSearches() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (max: number) => getDataSource().liveSearch.setMaxConcurrentSearches(max),
+    onSuccess: () => reload(client, ["liveSearch"]),
+  });
+}
+
+/** Sets how many searches one account may run at once (each in its own tab). */
+export function useSetMaxSearchesPerAccount() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (max: number) => getDataSource().liveSearch.setMaxSearchesPerAccount(max),
     onSuccess: () => reload(client, ["liveSearch"]),
   });
 }

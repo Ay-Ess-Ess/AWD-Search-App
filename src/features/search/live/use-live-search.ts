@@ -1,10 +1,12 @@
 "use client";
 
 /**
- * Runs a live search for a whole trip: one search per flight, one after the
- * other (the search computer runs one search at a time anyway), and keeps
- * what each flight's search answered. The trip is also recorded in the
- * search history, like every search.
+ * Runs a live search for a whole trip, on one airline or on several at once.
+ * Each airline gets its own result block (one search per flight). The searches
+ * all start together: the search computer spreads them across its free account
+ * windows and runs as many at once as its window cap allows, so several airlines
+ * (and several accounts of one airline) search in parallel instead of one after
+ * another. Every airline's trip is also recorded in the search history.
  */
 import { useRef, useState } from "react";
 import type { AwardSearchResult } from "@/core/award-search";
@@ -23,8 +25,8 @@ export interface LegSearch {
 }
 
 export interface LiveTrip {
-  /** Changes with every new search, so old answers never land in a newer trip. */
-  id: number;
+  /** Unique per run and airline, so old answers never land in a newer trip. */
+  id: string;
   airline: Airline;
   query: SearchQuery;
   legs: LegSearch[];
@@ -43,66 +45,84 @@ export function useLiveSearch() {
   const searchFlight = useSearchFlight();
   const createSearch = useCreateSearch();
   const reportError = useReportError();
-  const [trip, setTrip] = useState<LiveTrip | null>(null);
-  const latestId = useRef(0);
+  // One trip per airline the current run searches, in the order they were chosen.
+  const [trips, setTrips] = useState<LiveTrip[]>([]);
+  const latestRun = useRef(0);
 
-  function updateLeg(tripId: number, index: number, change: Partial<LegSearch>) {
-    setTrip((current) =>
-      current === null || current.id !== tripId
-        ? current
-        : {
-            ...current,
-            legs: current.legs.map((leg, legIndex) =>
-              legIndex === index ? { ...leg, ...change } : leg,
-            ),
-          },
+  function updateLeg(runId: number, tripId: string, index: number, change: Partial<LegSearch>) {
+    // A newer run replaced this one: drop its late answers.
+    if (latestRun.current !== runId) return;
+    setTrips((current) =>
+      current.map((trip) =>
+        trip.id !== tripId
+          ? trip
+          : {
+              ...trip,
+              legs: trip.legs.map((leg, legIndex) =>
+                legIndex === index ? { ...leg, ...change } : leg,
+              ),
+            },
+      ),
     );
   }
 
-  async function runLeg(tripId: number, airline: Airline, index: number, leg: LegQuery) {
-    updateLeg(tripId, index, { state: "searching", result: null });
+  async function runLeg(runId: number, trip: LiveTrip, index: number, leg: LegQuery) {
+    updateLeg(runId, trip.id, index, { state: "searching", result: null });
     let result: AwardSearchResult;
     try {
-      result = await searchFlight.mutateAsync({ airlineId: airline.id, leg });
+      result = await searchFlight.mutateAsync({ airlineCode: trip.airline.code, leg });
     } catch (error) {
       reportError(error);
       result = REQUEST_FAILED;
     }
-    updateLeg(tripId, index, { state: "done", result });
+    updateLeg(runId, trip.id, index, { state: "done", result });
   }
 
-  async function runTrip(airline: Airline, query: SearchQuery) {
-    latestId.current += 1;
-    const tripId = latestId.current;
-    createSearch.mutate({ ...query, airlineId: airline.id }, { onError: reportError });
-
+  async function runTrips(runId: number, airlines: Airline[], query: SearchQuery) {
     const legs = legQueries(query);
-    setTrip({
-      id: tripId,
+    const built: LiveTrip[] = airlines.map((airline) => ({
+      id: `${runId}:${airline.id}`,
       airline,
       query,
-      legs: legs.map((leg) => ({ leg, state: "waiting", result: null })),
-    });
-    for (const [index, leg] of legs.entries()) {
-      // A newer search replaced this one: stop asking for its flights.
-      if (latestId.current !== tripId) return;
-      await runLeg(tripId, airline, index, leg);
-    }
+      legs: legs.map((leg) => ({ leg, state: "waiting" as const, result: null })),
+    }));
+    setTrips(built);
+
+    // Start every airline, and every flight within it, at once. The worker is
+    // what actually limits how many run together (its free windows and the
+    // window cap); a newer run replaces this one, and updateLeg's guard drops
+    // any answers that land after it.
+    await Promise.all(
+      built.map((trip) => {
+        if (latestRun.current !== runId) return Promise.resolve();
+        createSearch.mutate({ ...query, airlineId: trip.airline.id }, { onError: reportError });
+        return Promise.all(
+          trip.legs.map((legSearch, index) => runLeg(runId, trip, index, legSearch.leg)),
+        );
+      }),
+    );
   }
 
-  /** Searches one flight of the shown trip again. */
-  function retryLeg(index: number) {
+  function start(airlines: Airline[], query: SearchQuery) {
+    if (airlines.length === 0) return;
+    latestRun.current += 1;
+    void runTrips(latestRun.current, airlines, query);
+  }
+
+  /** Searches one flight of one airline's block again. */
+  function retryLeg(tripId: string, index: number) {
+    const trip = trips.find((candidate) => candidate.id === tripId);
     const leg = trip?.legs[index];
-    if (trip === null || leg === undefined || leg.state !== "done") return;
-    void runLeg(trip.id, trip.airline, index, leg.leg);
+    if (trip === undefined || leg === undefined || leg.state !== "done") return;
+    void runLeg(latestRun.current, trip, index, leg.leg);
   }
 
-  const busy = trip !== null && trip.legs.some((leg) => leg.state !== "done");
+  const busy = trips.some((trip) => trip.legs.some((leg) => leg.state !== "done"));
 
   return {
-    trip,
+    trips,
     busy,
-    start: (airline: Airline, query: SearchQuery) => void runTrip(airline, query),
+    start: (airlines: Airline[], query: SearchQuery) => start(airlines, query),
     retryLeg,
   };
 }

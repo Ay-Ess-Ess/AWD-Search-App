@@ -18,6 +18,26 @@ export const adminAccounts = {
     invalid: "Enter a whole number of minutes, from 1 to 1440.",
   },
 
+  /** The compact inline control that sets how many windows may search at once. */
+  concurrency: {
+    label: "Search up to",
+    unit: "windows at once",
+    hint: "How many account windows may run a search at the same time, across all airlines. Each window still runs one search at a time, so the real limit is this or the number of signed-in accounts, whichever is smaller.",
+    save: "Save",
+    saved: "Searches now run up to {max} windows at once.",
+    invalid: "Enter a whole number from {min} to {max}.",
+  },
+
+  /** How many searches a single account may run at once, each in its own tab. */
+  perAccount: {
+    label: "Each account runs up to",
+    unit: "searches at once",
+    hint: "How many searches one account may run at the same time, each in its own tab of that account's window (they share the one sign-in). Above 1 lets a round trip search both legs together on one account. Searches still spread across different accounts first; an extra tab opens only when none is free. Higher values are faster but more detectable and heavier on the search computer.",
+    save: "Save",
+    saved: "Each account now runs up to {max} searches at once.",
+    invalid: "Enter a whole number from {min} to {max}.",
+  },
+
   /** The header above each airline's accounts in the list. */
   airlineGroup: "{airline}",
   /** Shown on an airline that has no live search yet. */
@@ -52,12 +72,12 @@ export const adminAccounts = {
 
   code: {
     enter: "Enter code",
-    enterFor: "Enter the code United sent for {label}",
+    enterFor: "Enter the code sent for {label}",
     title: "Enter the code for {label}",
-    body: "United sent a one-time code to this account's email or phone. Enter it and the worker finishes signing in.",
+    body: "{airline} sent a one-time code to this account's email or phone. Enter it and the worker finishes signing in.",
     label: "Verification code",
     placeholder: "123456",
-    required: "Enter the code United sent.",
+    required: "Enter the code the airline sent.",
     submit: "Submit code",
   },
 

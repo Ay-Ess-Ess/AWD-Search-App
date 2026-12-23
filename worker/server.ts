@@ -11,13 +11,20 @@
  *   POST   /accounts/:id/clear-ban       an admin checked a banned account
  *   POST   /accounts/:id/credentials     { email, password }  keep a saved sign-in in memory
  *   DELETE /accounts/:id/credentials     forget the saved sign-in
- *   POST   /accounts/:id/code            { code }  enter the one-time code United asked for
- *   POST   /search                       { leg }  search one flight
+ *   POST   /accounts/:id/code            { code }  enter the one-time code the airline asked for
+ *   POST   /search                       { airlineCode, leg }  search one flight on an airline
  */
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
-import { MAX_ACCOUNT_LABEL_LENGTH, type AwardWorkerStatus } from "../src/core/award-search";
+import {
+  MAX_ACCOUNT_LABEL_LENGTH,
+  MAX_CONCURRENT_SEARCHES,
+  MAX_SEARCHES_PER_ACCOUNT,
+  MIN_CONCURRENT_SEARCHES,
+  MIN_SEARCHES_PER_ACCOUNT,
+  type AwardWorkerStatus,
+} from "../src/core/award-search";
 import { CABINS } from "../src/core/types";
 import {
   addAccount,
@@ -26,8 +33,12 @@ import {
   idleMinutes,
   listAccounts,
   machineBlock,
+  maxConcurrentSearches,
+  maxSearchesPerAccount,
   removeAccount,
   setIdleMinutes,
+  setMaxConcurrentSearches,
+  setMaxSearchesPerAccount,
 } from "./accounts";
 import { WORKER_CONFIG } from "./config";
 import { forgetCredentials, rememberCredentials } from "./credentials";
@@ -63,9 +74,29 @@ const credentialsSchema = z.object({
   password: z.string().min(1).max(500),
 });
 const codeSchema = z.object({ code: z.string().trim().min(1).max(12) });
-const settingsSchema = z.object({
-  idleMinutes: z.number().int().min(MIN_IDLE_MINUTES).max(MAX_IDLE_MINUTES),
-});
+const settingsSchema = z
+  .object({
+    idleMinutes: z.number().int().min(MIN_IDLE_MINUTES).max(MAX_IDLE_MINUTES).optional(),
+    maxConcurrentSearches: z
+      .number()
+      .int()
+      .min(MIN_CONCURRENT_SEARCHES)
+      .max(MAX_CONCURRENT_SEARCHES)
+      .optional(),
+    maxSearchesPerAccount: z
+      .number()
+      .int()
+      .min(MIN_SEARCHES_PER_ACCOUNT)
+      .max(MAX_SEARCHES_PER_ACCOUNT)
+      .optional(),
+  })
+  .refine(
+    (value) =>
+      value.idleMinutes !== undefined ||
+      value.maxConcurrentSearches !== undefined ||
+      value.maxSearchesPerAccount !== undefined,
+    { message: "Nothing to change." },
+  );
 /** The optional sign-in the website may send with a sign-in request; an empty body means none. */
 const signInSchema = z.preprocess(
   (value) =>
@@ -74,7 +105,13 @@ const signInSchema = z.preprocess(
       : value,
   credentialsSchema.optional(),
 );
-const legSchema = z.object({
+const searchSchema = z.object({
+  airlineCode: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .regex(/^[a-z0-9_-]+$/),
   leg: z.object({
     origin: z.string().regex(/^[A-Z]{3}$/),
     destination: z.string().regex(/^[A-Z]{3}$/),
@@ -134,6 +171,8 @@ function status(): AwardWorkerStatus {
     accounts: listAccounts(),
     machineBlock: machineBlock(),
     idleMinutes: idleMinutes(),
+    maxConcurrentSearches: maxConcurrentSearches(),
+    maxSearchesPerAccount: maxSearchesPerAccount(),
   };
 }
 
@@ -210,8 +249,14 @@ async function route(request: IncomingMessage): Promise<{ status: number; body: 
   if (method === "GET" && path === "/status") return { status: 200, body: status() };
 
   if (method === "POST" && path === "/settings") {
-    const { idleMinutes: minutes } = await readBody(request, settingsSchema);
-    await setIdleMinutes(minutes);
+    const changes = await readBody(request, settingsSchema);
+    if (changes.idleMinutes !== undefined) await setIdleMinutes(changes.idleMinutes);
+    if (changes.maxConcurrentSearches !== undefined) {
+      await setMaxConcurrentSearches(changes.maxConcurrentSearches);
+    }
+    if (changes.maxSearchesPerAccount !== undefined) {
+      await setMaxSearchesPerAccount(changes.maxSearchesPerAccount);
+    }
     return { status: 200, body: status() };
   }
 
@@ -225,8 +270,8 @@ async function route(request: IncomingMessage): Promise<{ status: number; body: 
   if (first === "accounts" && id) return accountRoute(request, method, id, action);
 
   if (method === "POST" && path === "/search") {
-    const { leg } = await readBody(request, legSchema);
-    return { status: 200, body: await searchLeg(leg) };
+    const { airlineCode, leg } = await readBody(request, searchSchema);
+    return { status: 200, body: await searchLeg(airlineCode, leg) };
   }
 
   throw new HttpError(404, "Not found.");
@@ -250,6 +295,6 @@ export function startServer(): void {
       });
   });
   server.listen(WORKER_CONFIG.port, WORKER_CONFIG.host, () => {
-    console.log(`United search worker on http://${WORKER_CONFIG.host}:${WORKER_CONFIG.port}`);
+    console.log(`Award search worker on http://${WORKER_CONFIG.host}:${WORKER_CONFIG.port}`);
   });
 }

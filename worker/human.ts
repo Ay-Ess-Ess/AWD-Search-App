@@ -4,7 +4,7 @@
  * navigated-away page just skips the action.
  */
 import type { Locator, Page } from "@playwright/test";
-import { sleep } from "./united/page-verdict";
+import { sleep } from "./util";
 
 /** Uniform random integer in [min, max]. */
 function rand(min: number, max: number): number {

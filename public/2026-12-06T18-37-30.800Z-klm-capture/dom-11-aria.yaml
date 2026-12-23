@@ -1,0 +1,21 @@
+- dialog "Passengers":
+  - heading "Passengers (2)" [level=2]
+  - paragraph:
+    - link "Book for 10+ passengers":
+      - /url: https://www.klm.us/information/ticket-services/group-travel
+  - text: ALEXEI SUHARI
+  - combobox:
+    - option "Baby (0 - 23 months)"
+    - option "Child (2 - 11 years)"
+    - option "Youth (12-17 years)"
+    - option "Adult (18 years and older)" [selected]
+  - checkbox [checked]
+  - text: Passenger 2
+  - combobox:
+    - option "Baby (0 - 23 months)"
+    - option "Child (2 - 11 years)"
+    - option "Youth (12-17 years)"
+    - option "Adult (18 years and older)" [selected]
+  - button "Remove passenger"
+  - button "Add a passenger"
+  - button "Continue"

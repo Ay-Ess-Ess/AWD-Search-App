@@ -2,7 +2,11 @@
  * Settings of the United search worker, read once at start from the
  * environment and from `.env.local` (the same file the website reads).
  *
- *   UNITED_WORKER_URL           where the worker listens (default http://127.0.0.1:4100)
+ *   UNITED_WORKER_BIND          where the worker's HTTP server listens (default
+ *                               http://127.0.0.1:4100); set http://0.0.0.0:4100 to let the
+ *                               backend reach it over a private network (Tailscale)
+ *   UNITED_WORKER_URL           used as the bind address when UNITED_WORKER_BIND is unset; on
+ *                               the backend this is instead the address it dials the worker at
  *   UNITED_WORKER_SECRET        shared with the website; every request must carry it
  *   UNITED_WORKER_GAP_SECONDS   least time between two searches of one account (default 20)
  *   UNITED_WORKER_IDLE_MINUTES  the window-close delay a fresh worker starts with (default 60;
@@ -42,11 +46,17 @@ function readSecret(): string {
   return secret;
 }
 
-const url = new URL(process.env.UNITED_WORKER_URL ?? DEFAULT_WORKER_URL);
+// Where this worker's HTTP server listens. UNITED_WORKER_BIND is the bind
+// address; it falls back to UNITED_WORKER_URL (the address the backend dials)
+// so a single-machine setup still works with just one value. Bind to
+// http://0.0.0.0:4100 to accept the backend over a private network (Tailscale).
+const bind = new URL(
+  process.env.UNITED_WORKER_BIND ?? process.env.UNITED_WORKER_URL ?? DEFAULT_WORKER_URL,
+);
 
 export const WORKER_CONFIG = {
-  host: url.hostname,
-  port: Number(url.port || 80),
+  host: bind.hostname,
+  port: Number(bind.port || 80),
   secret: readSecret(),
   dataDir: join(ROOT, ".worker-data"),
   gapMs: wholeNumber("UNITED_WORKER_GAP_SECONDS", 20) * 1000,

@@ -71,8 +71,27 @@ export const search = {
     search: "Search {airline}",
     searchLabel: "Search {airline} award flights",
     note: "Live miles prices from {airline}, read with a team account.",
+    /** The note when every live airline will be searched at once. */
+    noteAll: "Live miles prices from every airline, read with team accounts.",
     openSite: "Open {airline}'s own site",
     openSiteLabel: "Open {airline}'s own award search (opens in a new tab)",
+    /** The selector that chooses which airlines a live search covers. */
+    scope: {
+      /** Names the selector for screen readers. */
+      label: "Airlines to search",
+      /** The chip (and button) that searches every airline with live search. */
+      all: "All airlines",
+      /** The selector summary when some, but not all, airlines are ticked. */
+      some: "{count} airlines",
+      /** The button on a row that searches only that airline. */
+      only: "Only",
+      /** The spoken label of that button. */
+      onlyFor: "Search {airline} only",
+      /** The visible text of the lime button when "all" is chosen. */
+      searchAll: "Search all airlines",
+      /** The full spoken label of that button. */
+      searchAllLabel: "Search award flights on every airline",
+    },
   },
 
   /** The results under the form, as in the design's results list. */

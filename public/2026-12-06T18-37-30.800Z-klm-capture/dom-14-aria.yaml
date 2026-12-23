@@ -1,0 +1,198 @@
+- dialog "Main menu":
+  - banner:
+    - link "Skip to main content":
+      - /url: "#main-content-sticky-spacer"
+    - link "KLM Royal Dutch Airlines Home":
+      - /url: /
+      - img "KLM Royal Dutch Airlines Home"
+    - button "Search"
+    - button "United States - English, Select country or region and language": United States - EN
+    - button "ALEXEI SUHARI"
+    - button "Back"
+    - text: Outbound flight
+  - main:
+    - region "Progress tracker":
+      - list:
+        - listitem:
+          - link "Search":
+            - /url: /search/advanced
+        - listitem: Outbound flight
+        - listitem: Passengers
+        - listitem: Extra options
+        - listitem: Payment
+      - text: Ticket price for 1 passenger 0 Miles + USD 0.00
+    - heading "Outbound flight Miles balance 0" [level=1]
+    - button "Change your flight search"
+    - button "Show flights for previous 3 days"
+    - tablist "To change the departure date, use the left or right arrow keys.":
+      - tab "35,000 Miles +USD 242.69 Display flights for departure date of Mon 15 Mar": 35,000 Miles +USD 242.69 Mon 15 Mar
+      - tab "35,000 Miles +USD 242.69 Display flights for departure date of Tue 16 Mar": 35,000 Miles +USD 242.69 Tue 16 Mar
+      - tab "35,000 Miles +USD 242.69 Display flights for departure date of Wed 17 Mar": 35,000 Miles +USD 242.69 Wed 17 Mar
+      - tab "35,000 Miles +USD 242.69 We're showing flights departing on Thu 18 Mar." [selected]: 35,000 Miles +USD 242.69 Thu 18 Mar
+      - tab "35,000 Miles +USD 242.69 Display flights for departure date of Fri 19 Mar": 35,000 Miles +USD 242.69 Fri 19 Mar
+      - tab "35,000 Miles +USD 230.79 Display flights for departure date of Sat 20 Mar": 35,000 Miles +USD 230.79 Sat 20 Mar
+      - tab "35,000 Miles +USD 242.69 Display flights for departure date of Sun 21 Mar": 35,000 Miles +USD 242.69 Sun 21 Mar
+    - button "Show flights for next 3 days"
+    - tabpanel "35,000 Miles +USD 242.69 We're showing flights departing on Thu 18 Mar.":
+      - text: "Travel class:"
+      - combobox "Travel class:":
+        - option "Economy Class" [selected]: ECONOMY CLASS
+        - option "Premium Comfort Class": PREMIUM COMFORT CLASS
+        - option "Business Class": BUSINESS CLASS
+      - text: "Sort by:"
+      - combobox "Sort by:":
+        - option "Lowest price"
+        - option "Duration" [selected]
+        - option "Arrival time"
+        - option "Departure time"
+      - heading "Connecting flights (5)" [level=2]
+      - list:
+        - listitem:
+          - group:
+            - img "Etihad"
+          - time: 15:45
+          - text: JFK
+          - button "You have 2h05 for the transfer to your next airport in Abu Dhabi.": 1 transfer
+          - text: 19h00 +1 day
+          - time: 16:45
+          - text: CAI
+          - button "Get the flight details for flight 1": Details
+          - button "Show available seats"
+          - tablist:
+            - tab "Learn more about the available fares in ECONOMY Class for flight 1.":
+              - heading "Economy" [level=2]
+              - text: 55,500 Miles Price for 1 passenger
+            - tab "Learn more about the available fares in PREMIUM Class for flight 1." [disabled]:
+              - heading "Premium Comfort" [level=2]
+              - text: Not available for this flight
+            - tab "Learn more about the available fares in BUSINESS Class for flight 1." [disabled]:
+              - heading "Business" [level=2]
+              - text: Not available for this flight
+        - listitem:
+          - group:
+            - img "Air France"
+          - time: 22:30
+          - text: JFK
+          - button "You have 9h15 for the transfer to your next airport in Paris.": 1 transfer
+          - text: 21h05 +2 days
+          - time: 01:35
+          - text: CAI
+          - button "Get the flight details for flight 2": Details
+          - button "Show available seats"
+          - tablist:
+            - tab "Learn more about the available fares in ECONOMY Class for flight 2.":
+              - heading "Economy" [level=2]
+              - text: Lowest fare 35,000 Miles Price for 1 passenger
+            - tab "Learn more about the available fares in PREMIUM Class for flight 2.":
+              - heading "Premium Comfort" [level=2]
+              - text: 352,500 Miles Price for 1 passenger
+            - tab "Learn more about the available fares in BUSINESS Class for flight 2.":
+              - heading "Business" [level=2]
+              - text: 700,000 Miles Price for 1 passenger
+        - listitem:
+          - group:
+            - img "Air France"
+          - time: 19:30
+          - text: JFK
+          - button "You have 12h10 for the transfer to your next airport in Paris.": 1 transfer
+          - text: 24h05 +2 days
+          - time: 01:35
+          - text: CAI
+          - button "Get the flight details for flight 3": Details
+          - button "Show available seats"
+          - tablist:
+            - tab "Learn more about the available fares in ECONOMY Class for flight 3.":
+              - heading "Economy" [level=2]
+              - text: Lowest fare 35,000 Miles Price for 1 passenger
+            - tab "Learn more about the available fares in PREMIUM Class for flight 3.":
+              - heading "Premium Comfort" [level=2]
+              - text: 352,500 Miles Price for 1 passenger
+            - tab "Learn more about the available fares in BUSINESS Class for flight 3.":
+              - heading "Business" [level=2]
+              - text: 700,000 Miles Price for 1 passenger
+        - listitem:
+          - group:
+            - img "Air France"
+          - time: 18:30
+          - text: JFK
+          - button "You have 13h20 for the transfer to your next airport in Paris.": 1 transfer
+          - text: 25h05 +2 days
+          - time: 01:35
+          - text: CAI
+          - button "Get the flight details for flight 4": Details
+          - button "Show available seats"
+          - tablist:
+            - tab "Learn more about the available fares in ECONOMY Class for flight 4.":
+              - heading "Economy" [level=2]
+              - text: Lowest fare 35,000 Miles Price for 1 passenger
+            - tab "Learn more about the available fares in PREMIUM Class for flight 4.":
+              - heading "Premium Comfort" [level=2]
+              - text: 352,500 Miles Price for 1 passenger
+            - tab "Learn more about the available fares in BUSINESS Class for flight 4.":
+              - heading "Business" [level=2]
+              - text: 700,000 Miles Price for 1 passenger
+        - listitem:
+          - group:
+            - img "Air France"
+          - time: 18:05
+          - text: EWR
+          - button "You have 13h55 for the transfer to your next airport in Paris.": 1 transfer
+          - text: 25h30 +2 days
+          - time: 01:35
+          - text: CAI
+          - button "Get the flight details for flight 5": Details
+          - button "Show available seats"
+          - tablist:
+            - tab "Learn more about the available fares in ECONOMY Class for flight 5.":
+              - heading "Economy" [level=2]
+              - text: Lowest fare 35,000 Miles Price for 1 passenger
+            - tab "Learn more about the available fares in PREMIUM Class for flight 5.":
+              - heading "Premium Comfort" [level=2]
+              - text: 352,500 Miles Price for 1 passenger
+            - tab "Learn more about the available fares in BUSINESS Class for flight 5.":
+              - heading "Business" [level=2]
+              - text: 337,000 Miles Price for 1 passenger
+      - complementary "Disclaimer information":
+        - text: All fares are rounded to the nearest whole number.
+        - paragraph: "* Please note: airport taxes and security charges are not covered by your Miles and must be paid separately. The same applies for carrier-imposed surcharges. For flights within Europe operated by Air France, KLM and HOP!, no additional carrier-imposed surcharges apply. The exact cost will be shown in the trip overview after you have selected your flight."
+    - complementary:
+      - heading "Need help with your booking?" [level=1]
+      - text: "KLM Service Line: +1 800 618 0104"
+      - link "Higher booking and service fees by phone, learn more":
+        - /url: https://www.klm.nl/exchange/deeplink?country=US&language=en&target=/information/ticket-services/ticket-prices
+      - text: "Toll-free from United States Spoken languages: English - Spanish"
+      - 'button "Opening hours: Today (08:00 AM - 11:00 PM)"'
+      - text: "KLM Service Line: 711-1-833-648-2068 for people who are deaf and hard of hearing National standard rates to: United States Spoken languages: English - Spanish"
+      - 'button "Opening hours: Today (08:00 AM - 11:00 PM)"'
+      - link "Or contact us in a different way":
+        - /url: https://www.klm.com/travel/us_en/customer_support/customer_support/all_about_customer_support/index.htm
+      - heading "Security and privacy" [level=1]
+      - text: We process your personal data in accordance with the KLM privacy statement.
+      - link "Link to Comodo SSL Certificate website":
+        - /url: https://ssl.comodoca.com/
+      - link "KLM Privacy Statement":
+        - /url: https://www.klm.nl/exchange/deeplink?country=&language=&target=/information/legal/privacy-policy
+  - contentinfo:
+    - list:
+      - listitem:
+        - link "Legal information":
+          - /url: /information/legal
+      - listitem:
+        - link "Fees and paid options":
+          - /url: /information/legal/fees-paid-options
+      - listitem:
+        - link "Privacy statement":
+          - /url: /information/legal/privacy-policy
+      - listitem:
+        - link "Accessibility statement":
+          - /url: /information/legal/accessibility
+      - listitem:
+        - link "Request assistance":
+          - /url: /information/assistance-health
+      - listitem:
+        - link "© 2026 KLM":
+          - /url: /information/legal/copyright
+      - listitem:
+        - button "Cookie settings"
+- iframe
+- button "Hello, have a question? Let’s chat."

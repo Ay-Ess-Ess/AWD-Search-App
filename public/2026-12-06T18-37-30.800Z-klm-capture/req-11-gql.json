@@ -1,0 +1,27 @@
+{
+  "url": "https://www.klm.com/gql/v1?bookingFlow=LEISURE&operationName=SharedSearchLowestFareOffersForSearchQuery",
+  "method": "POST",
+  "headers": {
+    "language": "en",
+    "sec-ch-ua-platform": "\"macOS\"",
+    "sec-ch-ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
+    "sec-ch-ua-mobile": "?0",
+    "traceparent": "00-d987cd8b5e674062a04f1400570b5ca5-3477eafd0012e218-01",
+    "afkl-travel-host": "KL",
+    "accept": "application/json, text/plain, */*",
+    "content-type": "application/json",
+    "afkl-travel-market": "US",
+    "tracestate": "8c0dba1-567fd5f1@dtr=2;3477eafd0012e218;1;7d4df0868d9a4610;17965822563605BU4PGNKM8ORP9PVTQT3LQ5NEEFU19U2;CLMMLLPKVPMLDTKWKJORVQTAWVOQAHKP-0;1",
+    "afkl-travel-language": "en",
+    "x-client-revision": "a75d74f112e7086a5b24f644d4fd4ef633fd4eb9",
+    "referer": "https://www.klm.com/search/flights/0",
+    "accept-language": "en-GB",
+    "afkl-travel-experimentationids": "{\"deviceId\":\"96016106-3f51-4f21-8b09-00ac6e180eaa\"}",
+    "country": "US",
+    "afkl-travel-country": "US",
+    "x-ubc-name": "search",
+    "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "x-aviato-host": "www.klm.com"
+  },
+  "body": "{\"operationName\":\"SharedSearchLowestFareOffersForSearchQuery\",\"variables\":{\"lowestFareOffersRequest\":{\"bookingFlow\":\"REWARD\",\"withUpsellCabins\":true,\"passengers\":[{\"id\":1,\"type\":\"ADT\",\"birthDate\":\"2007-03-30\"}],\"commercialCabins\":[\"ECONOMY\"],\"customer\":{\"selectedTravelCompanions\":[{\"passengerId\":1,\"travelerKey\":0,\"travelerSource\":\"PROFILE\"}]},\"type\":\"DAY\",\"requestedConnections\":[{\"departureDate\":\"2027-03-18\",\"dateInterval\":\"2027-03-15/2027-03-21\",\"origin\":{\"type\":\"CITY\",\"code\":\"NYC\"},\"destination\":{\"type\":\"AIRPORT\",\"code\":\"CAI\"}}]},\"activeConnection\":0,\"searchStateUuid\":\"7a5cd944-031c-476d-8d63-0365e947c7c3\",\"bookingFlow\":\"REWARD\"},\"extensions\":{\"hashcash\":{\"version\":2,\"timestamp\":\"2026-12-06T18:39:35.577Z\",\"hash\":\"07b73f98417249d4c07f71edddc955473f7d156b3f0d2705572e45a3ccfc2d79-426\"},\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"da21c63708940f578da4e9fb30c1fdf41ae6e7bf4fe8851257c351d66b5dff80\"}}}"
+}

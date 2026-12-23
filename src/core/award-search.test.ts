@@ -42,6 +42,8 @@ describe("bannedAccounts and hasLiveSearch", () => {
       accounts: [account({ id: "a" }), account({ id: "b", state: "banned" })],
       machineBlock: null,
       idleMinutes: 120,
+      maxConcurrentSearches: 10,
+      maxSearchesPerAccount: 2,
     };
     expect(bannedAccounts(status).map((entry) => entry.id)).toEqual(["b"]);
     expect(hasLiveSearch("united")).toBe(true);
@@ -60,6 +62,8 @@ describe("accountsAwaitingCode", () => {
       ],
       machineBlock: null,
       idleMinutes: 120,
+      maxConcurrentSearches: 10,
+      maxSearchesPerAccount: 2,
     };
     expect(accountsAwaitingCode(status).map((entry) => entry.id)).toEqual(["b", "d"]);
   });
@@ -69,6 +73,8 @@ describe("accountsAwaitingCode", () => {
       accounts: [account({ id: "a" }), account({ id: "b", state: "banned" })],
       machineBlock: null,
       idleMinutes: 120,
+      maxConcurrentSearches: 10,
+      maxSearchesPerAccount: 2,
     };
     expect(accountsAwaitingCode(status)).toEqual([]);
   });

@@ -1,0 +1,102 @@
+- dialog "Main menu":
+  - banner:
+    - link "Skip to main content":
+      - /url: "#main-content-sticky-spacer"
+    - link "KLM Royal Dutch Airlines Home":
+      - /url: /
+      - img "KLM Royal Dutch Airlines Home"
+    - button "Search"
+    - button "United States - English, Select country or region and language": United States - EN
+    - button "ALEXEI SUHARI"
+    - button "Back"
+    - text: Outbound flight
+  - main:
+    - region "Progress tracker":
+      - list:
+        - listitem:
+          - link "Search":
+            - /url: /search/advanced
+        - listitem: Outbound flight
+        - listitem: Passengers
+        - listitem: Extra options
+        - listitem: Payment
+      - text: Ticket price for 1 passenger
+    - heading "Outbound flight Miles balance 0" [level=1]
+    - button "Change your flight search"
+    - progressbar "loading"
+    - progressbar "loading"
+    - progressbar "loading"
+    - tabpanel:
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+    - complementary:
+      - heading "Need help with your booking?" [level=1]
+      - text: "KLM Service Line: +1 800 618 0104"
+      - link "Higher booking and service fees by phone, learn more":
+        - /url: https://www.klm.nl/exchange/deeplink?country=US&language=en&target=/information/ticket-services/ticket-prices
+      - text: "Toll-free from United States Spoken languages: English - Spanish"
+      - 'button "Opening hours: Today (08:00 AM - 11:00 PM)"'
+      - text: "KLM Service Line: 711-1-833-648-2068 for people who are deaf and hard of hearing National standard rates to: United States Spoken languages: English - Spanish"
+      - 'button "Opening hours: Today (08:00 AM - 11:00 PM)"'
+      - link "Or contact us in a different way":
+        - /url: https://www.klm.com/travel/us_en/customer_support/customer_support/all_about_customer_support/index.htm
+      - heading "Security and privacy" [level=1]
+      - text: We process your personal data in accordance with the KLM privacy statement.
+      - link "Link to Comodo SSL Certificate website":
+        - /url: https://ssl.comodoca.com/
+      - link "KLM Privacy Statement":
+        - /url: https://www.klm.nl/exchange/deeplink?country=&language=&target=/information/legal/privacy-policy
+  - contentinfo:
+    - list:
+      - listitem:
+        - link "Legal information":
+          - /url: /information/legal
+      - listitem:
+        - link "Fees and paid options":
+          - /url: /information/legal/fees-paid-options
+      - listitem:
+        - link "Privacy statement":
+          - /url: /information/legal/privacy-policy
+      - listitem:
+        - link "Accessibility statement":
+          - /url: /information/legal/accessibility
+      - listitem:
+        - link "Request assistance":
+          - /url: /information/assistance-health
+      - listitem:
+        - link "© 2026 KLM":
+          - /url: /information/legal/copyright
+      - listitem:
+        - button "Cookie settings"
+- iframe

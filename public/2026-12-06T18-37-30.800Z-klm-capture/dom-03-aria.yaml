@@ -1,0 +1,16 @@
+- main:
+  - dialog "Main menu":
+    - banner:
+      - link "???Skip to main???":
+        - /url: "#main-content-sticky-spacer"
+      - link "home":
+        - /url: https://www.klm.nl/exchange/deeplink?country=US&language=en&target=/home
+        - img "home"
+      - button "Back" [expanded]
+      - heading "Log in" [level=1]
+    - main:
+      - text: Log in Flying Blue number or e-mail address
+      - textbox "Flying Blue number or e-mail address"
+      - button "Log in" [disabled]: Continue
+      - text: Don't have an account yet? Sign up now Need help? Log in with your password instead?
+    - contentinfo

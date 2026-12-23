@@ -29,11 +29,10 @@ export async function openAccountWindow(accountId: string): Promise<BrowserConte
       get: () => false,
     });
 
-    // Mock window.chrome runtime properties
-    if (!(window as any).chrome) {
-      (window as any).chrome = {
-        runtime: {},
-      };
+    // Mock window.chrome runtime properties (not in the DOM types).
+    const win = window as Window & { chrome?: { runtime: Record<string, unknown> } };
+    if (!win.chrome) {
+      win.chrome = { runtime: {} };
     }
 
     // Mock languages to look like a standard user environment

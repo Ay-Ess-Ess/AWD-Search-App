@@ -1,6 +1,7 @@
 /** Tests for quote(): the words of United's page shown to the admin. */
 import { describe, expect, it } from "vitest";
-import { GENERIC_ERROR, quote } from "./page-verdict";
+import { quote } from "../util";
+import { GENERIC_ERROR } from "./page-verdict";
 
 describe("quote", () => {
   it("keeps only United's message, not the page around it", () => {

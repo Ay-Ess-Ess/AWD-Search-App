@@ -21,16 +21,10 @@
  * top-bar "Sign in" link and any footer email box are never touched.
  */
 import type { Locator, Page } from "@playwright/test";
+import type { FillOutcome } from "../connectors/types";
 import type { AccountCredentials } from "../credentials";
 import { typeHuman } from "../human";
-import { quote, sleep } from "./page-verdict";
-
-/** How the attempt ended, for the account's status line. */
-export type FillOutcome =
-  | "filled" // email and password were typed and sent
-  | "email_only" // email went in, but no password field appeared (United gated or asked a code)
-  | "no_form" // the sign-in fields were not found
-  | "error"; // something unexpected; the person takes over
+import { quote, sleep } from "../util";
 
 const FIELD_WAIT_MS = 10_000;
 const STEP_SETTLE_MS = 1_200;

@@ -7,7 +7,7 @@ import { useT } from "@/i18n";
 export function SiteFooter() {
   const t = useT();
   const settings = useSettings();
-  const disclaimer = settings.data?.disclaimerText.trim() ?? "";
+  const disclaimer = settings.data?.disclaimerText?.trim() ?? "";
 
   return (
     <footer className="mx-auto w-full max-w-[1120px] px-[clamp(14px,3vw,28px)] pb-10 text-xs text-fg-muted">

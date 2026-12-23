@@ -11,12 +11,16 @@ import type { Session } from "@/core/types";
 import { newPasswordSchema } from "@/core/validation";
 import type { AuthPort } from "../ports";
 import { readAnswer } from "./rpc-client";
-import { browserAuth } from "./supabase-browser";
+import { authToken, browserAuth } from "./supabase-browser";
 
 async function getSession(): Promise<Session | null> {
+  const token = await authToken();
   let response: Response;
   try {
-    response = await fetch(`${API_BASE_URL}${SESSION_PATH}`, { cache: "no-store" });
+    response = await fetch(`${API_BASE_URL}${SESSION_PATH}`, {
+      cache: "no-store",
+      headers: token === null ? undefined : { authorization: `Bearer ${token}` },
+    });
   } catch {
     throw new AppError("unknown");
   }

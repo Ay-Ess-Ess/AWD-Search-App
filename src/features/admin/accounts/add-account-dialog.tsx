@@ -26,6 +26,7 @@ import { Dropdown } from "@/components/ui/dropdown";
 import { Field } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { OtpInput } from "@/components/ui/otp-input";
+import { otpLengthFor } from "@/core/airlines";
 import { hasLiveSearch, type AwardAccount } from "@/core/award-search";
 import type { Airline, Id } from "@/core/types";
 import {
@@ -40,9 +41,6 @@ import { fill, useT } from "@/i18n";
 import { useReportError } from "@/lib/use-report-error";
 
 type View = "form" | "working" | "code" | "ready" | "stored" | "failed";
-
-/** United's one-time codes are six digits. */
-const CODE_LENGTH = 6;
 
 /** The airline to pre-select: United when it is on, otherwise the first airline. */
 function defaultAirlineCode(airlines: readonly Airline[]): string {
@@ -116,6 +114,9 @@ export function AddAccountDialog({
   const airlineName =
     (airlines.data ?? []).find((airline) => airline.code === effectiveAirlineCode)?.name ??
     effectiveAirlineCode;
+  // Length of this airline's one-time code (United 6, Qatar 5), so the box shows
+  // the right number of slots and submit waits for exactly that many digits.
+  const codeLength = otpLengthFor(effectiveAirlineCode);
 
   let view: View;
   if (mode === "form") {
@@ -180,8 +181,8 @@ export function AddAccountDialog({
     event.preventDefault();
     if (codeBusy || accountId === null) return;
     const trimmed = code.trim();
-    setCodeError(trimmed.length < CODE_LENGTH);
-    if (trimmed.length < CODE_LENGTH) return;
+    setCodeError(trimmed.length < codeLength);
+    if (trimmed.length < codeLength) return;
     try {
       await submitCode.mutateAsync({ accountId, code: trimmed });
       setCode("");
@@ -202,7 +203,9 @@ export function AddAccountDialog({
   const title = existingAccount
     ? fill(texts.code.title, { label: existingAccount.label })
     : texts.addDialog.title;
-  const description = existingAccount ? texts.code.body : texts.addDialog.body;
+  const description = existingAccount
+    ? fill(texts.code.body, { airline: airlineName })
+    : texts.addDialog.body;
 
   return (
     <Dialog
@@ -302,18 +305,21 @@ export function AddAccountDialog({
 
       case "code":
         return (
-          <form id="add-code-form" noValidate onSubmit={handleSubmitCode} className="space-y-3">
-            <Field
-              label={texts.code.label}
-              error={codeError ? texts.code.required : undefined}
-            >
+          <form
+            id="add-code-form"
+            noValidate
+            onSubmit={handleSubmitCode}
+            className="flex flex-col items-center gap-3 py-2 text-center"
+          >
+            <Field label={texts.code.label} error={codeError ? texts.code.required : undefined}>
               {(control) => (
                 <OtpInput
                   {...control}
                   label={texts.code.label}
                   value={code}
                   onChange={setCode}
-                  length={CODE_LENGTH}
+                  length={codeLength}
+                  groupSize={codeLength}
                   disabled={codeBusy}
                   autoFocus
                 />

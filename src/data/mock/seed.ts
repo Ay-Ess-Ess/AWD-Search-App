@@ -73,6 +73,19 @@ function buildAirlines(now: Date, newId: () => Id): Airline[] {
       lastOkAt: minutesAgo(now, 12),
       lastErrorAt: null,
     },
+    {
+      // Qatar Airways (Privilege Club). Its connector is speculative until a real
+      // capture confirms it (connectorMinVersion stays below 1.0.0), but it is
+      // switched on in the demo so the whole flow can be explored.
+      id: newId(),
+      code: "qatar",
+      name: "Qatar Airways",
+      enabled: true,
+      sitePatterns: ["https://www.qatarairways.com/app/booking/*"],
+      connectorMinVersion: "0.1.0",
+      lastOkAt: null,
+      lastErrorAt: null,
+    },
     // The next two have no connector yet. They are switched off and show how
     // more airlines will appear in the admin panel.
     {
@@ -92,6 +105,19 @@ function buildAirlines(now: Date, newId: () => Id): Airline[] {
       enabled: false,
       sitePatterns: [],
       connectorMinVersion: "1.0.0",
+      lastOkAt: null,
+      lastErrorAt: null,
+    },
+    {
+      // KLM (Flying Blue). Its reader is confirmed from a real capture, but the
+      // worker's form-driving is not yet live-tested (connectorMinVersion stays
+      // below 1.0.0). Switched ON in the demo so the whole flow can be explored.
+      id: newId(),
+      code: "klm",
+      name: "KLM",
+      enabled: true,
+      sitePatterns: ["https://www.klm.com/*"],
+      connectorMinVersion: "0.2.0",
       lastOkAt: null,
       lastErrorAt: null,
     },
