@@ -41,6 +41,19 @@ const PROFILES: Readonly<Record<string, CaptureProfile>> = {
     saverLabel: "Saver Award",
     taxes: 5.6,
   },
+  qatar: {
+    airlineName: "Qatar Airways",
+    flightPrefix: "QR",
+    hubs: ["DOH"],
+    partners: [
+      { flightPrefix: "BA", name: "British Airways" },
+      { flightPrefix: "AY", name: "Finnair" },
+      { flightPrefix: "QF", name: "Qantas" },
+    ],
+    // Qatar markets reduced-rate awards as "Privilege Deals".
+    saverLabel: "Privilege Deal",
+    taxes: 89,
+  },
 };
 
 /** True when the demo can pretend to read this airline's results page. */

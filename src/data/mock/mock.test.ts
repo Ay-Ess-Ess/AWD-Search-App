@@ -1228,8 +1228,10 @@ describe("seed data in detail", () => {
     const airlines = await source.airlines.list();
     expect(airlines.map((airline) => [airline.code, airline.name, airline.enabled])).toEqual([
       ["united", "United", true],
+      ["qatar", "Qatar Airways", true],
       ["american", "American", false],
       ["aircanada", "Air Canada", false],
+      ["klm", "KLM", true],
     ]);
     expect(airlines[0]).toMatchObject({
       sitePatterns: ["https://www.united.com/*/fsr/choose-flights*"],
@@ -1597,7 +1599,7 @@ describe("returned data", () => {
     session.user.role = "owner";
 
     const airlinesAgain = await source.airlines.list();
-    expect(airlinesAgain).toHaveLength(3);
+    expect(airlinesAgain).toHaveLength(5);
     expect(airlinesAgain[0].name).toBe("United");
     expect((await source.settings.get()).bannerText).toBe("");
     expect((await source.auth.getSession())?.user.role).toBe("member");
@@ -1786,8 +1788,8 @@ describe("live search (demo)", () => {
     const { source } = await setupSignedIn(MEMBER);
     const united = await unitedOf(source);
 
-    const first = await source.liveSearch.searchLeg(united.id, leg);
-    const second = await source.liveSearch.searchLeg(united.id, leg);
+    const first = await source.liveSearch.searchLeg(united.code, leg);
+    const second = await source.liveSearch.searchLeg(united.code, leg);
     if (!first.ok || !second.ok) throw new Error("The demo search must find flights.");
     expect(first.options.length).toBeGreaterThan(0);
     expect(first.options.every((option) => option.origin === "SFO")).toBe(true);
@@ -1830,6 +1832,6 @@ describe("live search (demo)", () => {
     const { source } = await setupSignedIn(ADMIN);
     const united = await unitedOf(source);
     await source.airlines.setEnabled(united.id, false);
-    await expectCode(source.liveSearch.searchLeg(united.id, leg), "not_found");
+    await expectCode(source.liveSearch.searchLeg(united.code, leg), "not_found");
   });
 });

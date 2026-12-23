@@ -35,6 +35,8 @@ const RESULTS_PAGE = "https://www.united.com/en/us/fsr/choose-flights";
 export const united: AirlineSite = {
   code: "united",
   version: "1.0.0",
+  // United's one-time sign-in code is six digits.
+  otpLength: 6,
 
   buildSearchUrl(query: LegQuery): string {
     const parameters = new URLSearchParams({

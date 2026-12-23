@@ -8,7 +8,7 @@
  * says what is missing. It only shows and edits the values; the screen owns
  * them and decides when the errors become visible.
  */
-import { useId, type Dispatch, type ReactNode, type RefObject } from "react";
+import { useId, useRef, type Dispatch, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { TRIP_TYPES, type IsoDate } from "@/core/types";
@@ -69,6 +69,9 @@ export function TripForm({ values, dispatch, errors, today, fieldsRef, actions }
   const t = useT();
   const airports = useAirports();
   const errorId = useId();
+  // On a round trip, picking the outbound date moves focus to the return date box.
+  const returnDateRef = useRef<HTMLButtonElement>(null);
+  const roundTrip = values.tripType === "round_trip";
 
   // The design has one line of errors under the form. It names the first
   // field that needs attention; the boxes of all of them get a warning border.
@@ -138,6 +141,8 @@ export function TripForm({ values, dispatch, errors, today, fieldsRef, actions }
             airports={airports.data ?? []}
             airportsLoading={airports.isPending}
             dispatch={dispatch}
+            dateTriggerRef={roundTrip && legIndex === 1 ? returnDateRef : undefined}
+            dateAdvanceRef={roundTrip && legIndex === 0 ? returnDateRef : undefined}
           />
         ))}
       </div>

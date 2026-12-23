@@ -13,17 +13,11 @@
  */
 import type { Page } from "@playwright/test";
 import { united } from "../../src/core/airlines/united";
-import type { BanReason } from "../../src/core/award-search";
 import type { LegQuery } from "../../src/core/types";
+import type { PageVerdict, SignInBlock } from "../connectors/types";
 import { moveMouseRandom, scrollHuman } from "../human";
+import { quote, sleep } from "../util";
 import { flightCount, listenForFlightData } from "./flight-data";
-
-export type PageVerdict =
-  | { kind: "flights"; payloads: unknown[] }
-  | { kind: "signed_out" }
-  | { kind: "banned"; reason: BanReason; message: string }
-  | { kind: "machine_blocked"; detail: string }
-  | { kind: "timeout"; detail: string };
 
 const POLL_MS = 750;
 /** United's page shows its sign-in box for a moment while it checks the session. */
@@ -44,7 +38,6 @@ const RESULTS_SETTLE_MS = 2_000;
  */
 const RESULTS_GRACE_MS = 12_000;
 const MAX_TEXT = 30_000;
-const QUOTE_MAX = 200;
 
 /** Akamai, which United uses at its edge, answers a refused computer with this page. */
 const ACCESS_DENIED = /access denied[\s\S]{0,400}reference\s*#/i;
@@ -61,34 +54,6 @@ const SIGN_IN_BOX = /sign in for the best experience/i;
  * the automated browser's sign-in, before any password was sent.
  */
 export const GENERIC_ERROR = /something went wrong/i;
-
-export function sleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * United's own words around the match, so the admin sees what United said:
- * the line of the page that holds it, plus the next line when the match is
- * only a heading ("Something went wrong" / "Sorry, something went wrong.
- * Please try again."). Never more than QUOTE_MAX characters.
- */
-export function quote(text: string, pattern: RegExp): string {
-  const lines = text
-    .split(/\n+/)
-    .map((line) => line.replaceAll(/\s+/g, " ").trim())
-    .filter((line) => line !== "");
-  const index = lines.findIndex((line) => pattern.test(line));
-  let words = "";
-  if (index === -1) {
-    // A pattern that spans lines (Akamai's "Access Denied … Reference #").
-    words = pattern.exec(text)?.[0].replaceAll(/\s+/g, " ").trim() ?? "";
-  } else {
-    const line = lines[index] ?? "";
-    const next = lines[index + 1];
-    words = line.length < 40 && next !== undefined ? `${line}. ${next}` : line;
-  }
-  return words.length > QUOTE_MAX ? `${words.slice(0, QUOTE_MAX - 1)}…` : words;
-}
 
 export async function pageText(page: Page): Promise<string> {
   const text = await page
@@ -116,10 +81,7 @@ async function challengeShown(page: Page): Promise<boolean> {
 }
 
 /** A ban of the account or a refusal of the computer, when the page shows one. */
-export async function blockOnPage(
-  page: Page,
-  text: string,
-): Promise<Extract<PageVerdict, { kind: "banned" | "machine_blocked" }> | null> {
+export async function blockOnPage(page: Page, text: string): Promise<SignInBlock | null> {
   if (ACCESS_DENIED.test(text)) {
     return { kind: "machine_blocked", detail: quote(text, ACCESS_DENIED) };
   }

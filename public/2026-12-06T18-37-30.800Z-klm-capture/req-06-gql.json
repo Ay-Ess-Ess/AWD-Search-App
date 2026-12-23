@@ -1,0 +1,28 @@
+{
+  "url": "https://www.klm.com/gql/v1?bookingFlow=LEISURE&operationName=SearchCustomerForSearchQuery",
+  "method": "POST",
+  "headers": {
+    "language": "en",
+    "sec-ch-ua-platform": "\"macOS\"",
+    "x-dtpc": "10$182351078_161h76vCLMMLLPKVPMLDTKWKJORVQTAWVOQAHKP-0e0",
+    "sec-ch-ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
+    "sec-ch-ua-mobile": "?0",
+    "traceparent": "00-2c22caa7cf0cfab62d6baff62e48c95d-d73b906e1d0d3e12-01",
+    "afkl-travel-host": "KL",
+    "accept": "application/json, text/plain, */*",
+    "content-type": "application/json",
+    "afkl-travel-market": "US",
+    "tracestate": "8c0dba1-567fd5f1@dtr=2;d73b906e1d0d3e12;1;7d4df0868d9a4610;17965822563605BU4PGNKM8ORP9PVTQT3LQ5NEEFU19U2;CLMMLLPKVPMLDTKWKJORVQTAWVOQAHKP-0;1",
+    "afkl-travel-language": "en",
+    "x-client-revision": "a75d74f112e7086a5b24f644d4fd4ef633fd4eb9",
+    "referer": "https://www.klm.com/",
+    "accept-language": "en-GB",
+    "afkl-travel-experimentationids": "{\"deviceId\":\"96016106-3f51-4f21-8b09-00ac6e180eaa\"}",
+    "country": "US",
+    "afkl-travel-country": "US",
+    "x-ubc-name": "homepage",
+    "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "x-aviato-host": "www.klm.com"
+  },
+  "body": "{\"operationName\":\"SearchCustomerForSearchQuery\",\"variables\":{\"expand\":\"memberships,corporate\"},\"extensions\":{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"53889e4674809bd79531db2e36e74fbad491c7d6c001f6936b2b13329f625013\"}}}"
+}

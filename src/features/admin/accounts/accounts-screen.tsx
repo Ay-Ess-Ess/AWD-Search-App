@@ -34,8 +34,10 @@ import { useNow } from "@/lib/use-now";
 import { useReportError } from "@/lib/use-report-error";
 import { AccountRow, type AccountRequest } from "./account-row";
 import { AddAccountDialog } from "./add-account-dialog";
+import { ConcurrencySetting } from "./concurrency-setting";
 import { CredentialsDialog } from "./credentials-dialog";
 import { IdleSetting } from "./idle-setting";
+import { PerAccountSetting } from "./per-account-setting";
 
 type ConfirmRequest = Extract<AccountRequest, { kind: "clear_ban" | "remove" }>;
 
@@ -199,7 +201,15 @@ export function AccountsScreen() {
 
       {status.data?.online ? (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <IdleSetting idleMinutes={status.data.worker.idleMinutes} />
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <IdleSetting idleMinutes={status.data.worker.idleMinutes} />
+            <ConcurrencySetting
+              maxConcurrentSearches={status.data.worker.maxConcurrentSearches}
+            />
+            <PerAccountSetting
+              maxSearchesPerAccount={status.data.worker.maxSearchesPerAccount}
+            />
+          </div>
           <Button variant="primary" className="ml-auto min-h-11" onClick={() => setAddOpen(true)}>
             <Plus className="size-[18px]" aria-hidden="true" />
             {texts.form.add}

@@ -26,6 +26,16 @@ export async function readAnswer(response: Response): Promise<unknown> {
   throw new AppError(isAppErrorCode(code) ? code : "unknown");
 }
 
+/**
+ * How long to wait for one API answer before giving up. Without a deadline a
+ * stuck server — one that accepts the connection but never replies — leaves the
+ * screen loading forever. With it the call fails instead, so React Query retries
+ * a read once (see createQueryClient) and otherwise the screen shows its Retry
+ * button. A write is not retried automatically, so it can never be sent twice.
+ * Long enough to cover a cold database waking up.
+ */
+const REQUEST_TIMEOUT_MS = 20_000;
+
 async function call(area: string, method: string, args: unknown[]): Promise<unknown> {
   const token = await authToken();
   const headers: Record<string, string> = {
@@ -39,9 +49,10 @@ async function call(area: string, method: string, args: unknown[]): Promise<unkn
       method: "POST",
       headers,
       body: JSON.stringify({ args }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
   } catch {
-    // Offline, or the server could not be reached.
+    // Offline, the server could not be reached, or it did not answer in time.
     throw new AppError("unknown");
   }
   return readAnswer(response);

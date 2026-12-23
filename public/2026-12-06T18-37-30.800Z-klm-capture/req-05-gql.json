@@ -1,0 +1,28 @@
+{
+  "url": "https://www.klm.com/gql/v1?bookingFlow=LEISURE&operationName=HomepageRecommendedDestinationsQuery",
+  "method": "POST",
+  "headers": {
+    "language": "en",
+    "sec-ch-ua-platform": "\"macOS\"",
+    "x-dtpc": "10$182351078_161h54vCLMMLLPKVPMLDTKWKJORVQTAWVOQAHKP-0e0",
+    "sec-ch-ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
+    "sec-ch-ua-mobile": "?0",
+    "traceparent": "00-106d8c6927760bc6dbd26ba0cb7eed76-26d7dd32b04665fa-01",
+    "afkl-travel-host": "KL",
+    "accept": "application/json, text/plain, */*",
+    "content-type": "application/json",
+    "afkl-travel-market": "US",
+    "tracestate": "8c0dba1-567fd5f1@dtr=2;26d7dd32b04665fa;1;7d4df0868d9a4610;17965822563605BU4PGNKM8ORP9PVTQT3LQ5NEEFU19U2;CLMMLLPKVPMLDTKWKJORVQTAWVOQAHKP-0;1",
+    "afkl-travel-language": "en",
+    "x-client-revision": "a75d74f112e7086a5b24f644d4fd4ef633fd4eb9",
+    "referer": "https://www.klm.com/",
+    "accept-language": "en-GB",
+    "afkl-travel-experimentationids": "{\"deviceId\":\"96016106-3f51-4f21-8b09-00ac6e180eaa\"}",
+    "country": "US",
+    "afkl-travel-country": "US",
+    "x-ubc-name": "homepage",
+    "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "x-aviato-host": "www.klm.com"
+  },
+  "body": "{\"operationName\":\"HomepageRecommendedDestinationsQuery\",\"variables\":{\"origin\":{\"code\":\"NYC\",\"type\":\"CITY\"},\"numberOfRecommendedDestinations\":10,\"commercialDestinations\":false},\"extensions\":{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"70366a5eb84fed0bf22f22c42c7736f9b37faffc61de5e99abec921a162e3f21\"}}}"
+}

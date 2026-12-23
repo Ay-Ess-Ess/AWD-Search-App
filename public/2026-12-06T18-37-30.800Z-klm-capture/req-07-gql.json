@@ -1,0 +1,28 @@
+{
+  "url": "https://www.klm.com/gql/v1?bookingFlow=LEISURE&operationName=SharedSearchContextPassengersForSearchQuery",
+  "method": "POST",
+  "headers": {
+    "language": "en",
+    "sec-ch-ua-platform": "\"macOS\"",
+    "x-dtpc": "10$182351078_161h93vCLMMLLPKVPMLDTKWKJORVQTAWVOQAHKP-0e0",
+    "sec-ch-ua": "\"Chromium\";v=\"158\", \"Not.A/Brand\";v=\"24\", \"Google Chrome\";v=\"158\"",
+    "sec-ch-ua-mobile": "?0",
+    "traceparent": "00-f776e245805a3508b38fadeaaee28fde-649be785d09bff73-01",
+    "afkl-travel-host": "KL",
+    "accept": "application/json, text/plain, */*",
+    "content-type": "application/json",
+    "afkl-travel-market": "US",
+    "tracestate": "8c0dba1-567fd5f1@dtr=2;649be785d09bff73;1;7d4df0868d9a4610;17965822563605BU4PGNKM8ORP9PVTQT3LQ5NEEFU19U2;CLMMLLPKVPMLDTKWKJORVQTAWVOQAHKP-0;1",
+    "afkl-travel-language": "en",
+    "x-client-revision": "a75d74f112e7086a5b24f644d4fd4ef633fd4eb9",
+    "referer": "https://www.klm.com/",
+    "accept-language": "en-GB",
+    "afkl-travel-experimentationids": "{\"deviceId\":\"96016106-3f51-4f21-8b09-00ac6e180eaa\"}",
+    "country": "US",
+    "afkl-travel-country": "US",
+    "x-ubc-name": "homepage",
+    "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "x-aviato-host": "www.klm.com"
+  },
+  "body": "{\"operationName\":\"SharedSearchContextPassengersForSearchQuery\",\"variables\":{\"searchContextPassengersRequest\":{\"requestedConnections\":[{\"origin\":{\"city\":{\"code\":\"NYC\"}},\"destination\":{\"airport\":{\"code\":\"CAI\"}},\"departureDate\":\"2027-03-18\"}],\"bookingFlow\":\"REWARD\",\"commercialCabins\":[\"ECONOMY\"],\"passengers\":[{\"id\":1,\"type\":\"ADT\",\"birthDate\":\"2007-03-30\"}],\"customer\":{\"selectedTravelCompanions\":[{\"passengerId\":1,\"travelerKey\":0,\"travelerSource\":\"PROFILE\"}]}},\"searchStateUuid\":\"7a5cd944-031c-476d-8d63-0365e947c7c3\"},\"extensions\":{\"persistedQuery\":{\"version\":1,\"sha256Hash\":\"f8426ca72294a62b4cd5bb000233f07917ebbc0eb5a7b9703a4fadeeef7b934f\"}}}"
+}

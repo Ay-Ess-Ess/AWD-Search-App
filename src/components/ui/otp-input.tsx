@@ -46,14 +46,25 @@ export function OtpInput({
   "aria-invalid": ariaInvalid,
 }: OtpInputProps) {
   const boxes = useRef<Array<HTMLInputElement | null>>([]);
+  // True only while we move focus between boxes ourselves. `box.focus()` fires
+  // the target box's onFocus synchronously, and that handler reads `clean` from
+  // this render's closure — which the digit just typed has not updated yet — so
+  // without this guard it bounces focus back to the "first empty" box and the
+  // next digit overwrites the last one. See handleFocus.
+  const movingFocus = useRef(false);
   const clean = onlyDigits(value).slice(0, length);
   const chars = Array.from({ length }, (_, i) => clean[i] ?? "");
   const invalid = ariaInvalid === true;
 
   function focusBox(index: number) {
     const box = boxes.current[Math.max(0, Math.min(index, length - 1))];
-    box?.focus();
-    box?.select();
+    movingFocus.current = true;
+    try {
+      box?.focus();
+      box?.select();
+    } finally {
+      movingFocus.current = false;
+    }
   }
 
   function setValue(next: string) {
@@ -99,7 +110,10 @@ export function OtpInput({
   }
 
   function handleFocus(index: number) {
-    // Keep entry left to right: a click past the filled boxes lands on the
+    // When we move focus ourselves (see focusBox), leave it exactly where we put
+    // it — the clamp below relies on `clean`, which is stale mid-keystroke.
+    if (movingFocus.current) return;
+    // Keep entry left to right: a real click past the filled boxes lands on the
     // first empty one instead of leaving a gap.
     if (index > clean.length) focusBox(clean.length);
     else boxes.current[index]?.select();
@@ -135,7 +149,7 @@ export function OtpInput({
         onPaste={(event) => handlePaste(i, event)}
         onFocus={() => handleFocus(i)}
         className={cn(
-          "h-12 w-10 rounded-md border bg-bg text-center text-lg font-bold tabular-nums text-fg transition-colors duration-150 focus:border-fg focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
+          "h-14 w-11 rounded-lg border bg-bg text-center text-xl font-bold tabular-nums text-fg transition-colors duration-150 focus:border-fg focus:outline-none disabled:cursor-not-allowed disabled:opacity-50",
           invalid ? "border-warning" : "border-border",
         )}
       />
@@ -143,7 +157,11 @@ export function OtpInput({
   }
 
   return (
-    <div role="group" aria-describedby={describedBy} className="flex items-center gap-2.5">
+    <div
+      role="group"
+      aria-describedby={describedBy}
+      className="flex items-center justify-center gap-2.5"
+    >
       {groups.map((group, groupIndex) => (
         <Fragment key={group[0]}>
           {groupIndex > 0 ? (
@@ -154,7 +172,7 @@ export function OtpInput({
               ·
             </span>
           ) : null}
-          <div className="flex gap-1.5">{group.map(renderBox)}</div>
+          <div className="flex gap-2">{group.map(renderBox)}</div>
         </Fragment>
       ))}
     </div>

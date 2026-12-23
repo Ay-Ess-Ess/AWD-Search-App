@@ -1,18 +1,21 @@
 /**
- * Signing an account in. The account's window opens on this computer on
- * United's results page for a sample flight, which shows United's sign-in box.
- * The worker then types the saved email and password (see ./united/sign-in-form)
- * and, if United asks for a one-time code, waits for someone to enter it in the
- * admin pop-up and types that too (submitSignInCode below). As soon as United
+ * Signing an account in. The account's window opens on this computer on the
+ * airline's sign-in page (its connector decides where — for United the award
+ * results page for a sample flight, which shows the sign-in box). The worker
+ * then types the saved email and password (through the connector) and, if the
+ * airline asks for a one-time code, waits for someone to enter it in the admin
+ * pop-up and types that too (submitSignInCode below). As soon as the airline
  * shows flights the account is ready and the window stays open for the searches.
  *
  * With no saved sign-in, nothing is typed and the window simply stays open for a
- * person to sign in by hand, exactly as before. A robot check or anything else
- * United throws up is always the person's to finish in the window.
+ * person to sign in by hand. A robot check or anything else the airline throws
+ * up is always the person's to finish in the window.
+ *
+ * One worker runs every airline. Everything airline-specific is behind the
+ * account's connector (see worker/connectors); this file holds the shared state
+ * machine, the cooldowns and the one-time-code relay.
  */
-import { united } from "../src/core/airlines/united";
 import { hasLiveSearch } from "../src/core/award-search";
-import type { LegQuery } from "../src/core/types";
 import {
   findAccount,
   listAccounts,
@@ -22,27 +25,24 @@ import {
   setState,
 } from "./accounts";
 import { WORKER_CONFIG } from "./config";
+import { connectorFor } from "./connectors";
 import {
   type AccountCredentials,
   credentialsForAccount,
   rememberCredentials,
 } from "./credentials";
-import { keepOpen, tabFor } from "./sessions";
-import { listenForFlightData } from "./united/flight-data";
-import {
-  GENERIC_ERROR,
-  blockOnPage,
-  pageText,
-  quote,
-  signInBoxVisible,
-  sleep,
-} from "./united/page-verdict";
-import { autoFillSignIn, fillOtp, otpRequested, signInErrorText } from "./united/sign-in-form";
+import { keepOpen, leaseTab, releaseTab } from "./sessions";
+import { sleep } from "./util";
 
 const POLL_MS = 1_000;
-const SAMPLE_DAYS_AHEAD = 30;
-/** Shown while United is on its one-time-code screen, waiting for the code. */
-const CODE_PROMPT_MESSAGE = "United sent a one-time code. Enter it to finish signing in.";
+/** Shown while the airline is on its one-time-code screen, waiting for the code. */
+const CODE_PROMPT_MESSAGE = "The airline sent a one-time code. Enter it to finish signing in.";
+/**
+ * How long after the window opens before a connector's post-sign-in search runs.
+ * Long enough that auto-fill and the login redirect have settled, so it does not
+ * fire while a sign-in is still in flight.
+ */
+const AFTER_SIGN_IN_GRACE_MS = 10_000;
 
 const waiting = new Set<string>();
 /** One-time codes someone entered in the admin pop-up, waiting to be typed in. */
@@ -71,41 +71,45 @@ function takePendingCode(accountId: string): string | null {
   return code;
 }
 
-/** A flight that only serves to show United's sign-in box and then some prices. */
-function sampleFlight(): LegQuery {
-  const day = new Date(Date.now() + SAMPLE_DAYS_AHEAD * 24 * 60 * 60 * 1000);
-  return {
-    origin: "SFO",
-    destination: "EWR",
-    date: day.toLocaleDateString("en-CA"),
-    cabin: "economy",
-    passengers: 1,
-  };
-}
-
 async function waitForPerson(accountId: string): Promise<void> {
-  const page = await tabFor(accountId);
+  const account = findAccount(accountId);
+  const connector = account ? connectorFor(account.airlineCode) : null;
+  if (!account || !connector) {
+    // No connector for this airline: nothing the worker can drive by itself.
+    await setState(accountId, "needs_sign_in");
+    return;
+  }
+  const page = await leaseTab(accountId);
   keepOpen(accountId);
   await page.bringToFront().catch(() => undefined);
   // Saved email and password for this account, when there are any (pushed by
   // the website or in the local file); otherwise the person signs in by hand.
-  const account = findAccount(accountId);
-  const creds = account ? await credentialsForAccount(account.id, account.label) : null;
-  const listener = listenForFlightData(page, "sign-in");
+  const creds = await credentialsForAccount(account.id, account.label);
+  const listener = connector.listenForFlightData(page, "sign-in");
   let problem: string | null = null;
   let autoFillTried = false;
   let codeAsked = false;
+  let searchKicked = false;
+  const startedAt = Date.now();
   try {
-    await page.goto(united.buildSearchUrl(sampleFlight())).catch(() => undefined);
+    await connector.openSignInPage(page);
     const deadline = Date.now() + WORKER_CONFIG.signInWaitMs;
     while (Date.now() < deadline && !page.isClosed()) {
+      // Flight data means the results page loaded; for an airline that shows the
+      // same page signed out (Qatar), confirm the session is live before calling
+      // it ready, so signed-out cash fares never pass for a finished sign-in.
       if (listener.payloads.length > 0) {
-        await setState(accountId, "ready");
-        keepOpen(accountId);
-        return;
+        const stillSignedOut = connector.signedOut
+          ? await connector.signedOut(page).catch(() => false)
+          : false;
+        if (!stillSignedOut) {
+          await setState(accountId, "ready");
+          keepOpen(accountId);
+          return;
+        }
       }
-      const text = await pageText(page);
-      const block = await blockOnPage(page, text);
+      const text = await connector.pageText(page);
+      const block = await connector.blockOnPage(page, text);
       // A robot check is for the person to answer here; a lock or a refusal is recorded.
       if (block?.kind === "banned" && block.reason === "locked") {
         await markBanned(accountId, block.reason, block.message || null);
@@ -115,25 +119,25 @@ async function waitForPerson(accountId: string): Promise<void> {
         await setMachineBlock({ since: new Date().toISOString(), detail: block.detail });
       }
 
-      // Type the saved email and password once, as soon as United shows its
+      // Type the saved email and password once, as soon as the airline shows its
       // sign-in box. Best-effort: if it cannot, the window stays open for the
-      // person to finish (and United may still ask for a one-time code).
-      if (creds && !autoFillTried && (await signInBoxVisible(page))) {
+      // person to finish (and the airline may still ask for a one-time code).
+      if (creds && !autoFillTried && (await connector.signInBoxVisible(page))) {
         autoFillTried = true;
         problem = null;
         await setState(accountId, "signing_in", "Signing in for you…");
-        const outcome = await autoFillSignIn(page, creds);
+        const outcome = await connector.autoFillSignIn(page, creds);
         if (outcome === "email_only") {
-          problem = "Entered the email; a one-time code may be next.";
+          problem = "Entered the sign-in; a one-time code may be next.";
           await setState(accountId, "signing_in", problem);
         }
         await sleep(POLL_MS);
         continue;
       }
 
-      // United asked for the one-time code it sent. Mark the account so the
+      // The airline asked for the one-time code it sent. Mark the account so the
       // admin pop-up shows a code field, and type whatever someone enters there.
-      if (creds && autoFillTried && (await otpRequested(page, text))) {
+      if (creds && autoFillTried && (await connector.otpRequested(page, text))) {
         if (!codeAsked) {
           codeAsked = true;
           problem = null;
@@ -142,25 +146,50 @@ async function waitForPerson(accountId: string): Promise<void> {
         const code = takePendingCode(accountId);
         if (code !== null) {
           await setState(accountId, "signing_in", "Entering the code…");
-          await fillOtp(page, code);
-          // Let a wrong code ask again; a right one moves United on to flights.
+          await connector.fillOtp(page, code);
+          // Let a wrong code ask again; a right one moves the airline on to flights.
           codeAsked = false;
         }
         await sleep(POLL_MS);
         continue;
       }
 
-      // After the password went in, United may show an inline error (a wrong
+      // After the password went in, the airline may show an inline error (a wrong
       // password, say). Surface it and stop so the person can fix it.
       if (creds && autoFillTried) {
-        const errorText = signInErrorText(text);
+        const errorText = connector.signInErrorText(text);
         if (errorText !== null) {
           await setState(accountId, "needs_sign_in", errorText);
           return;
         }
       }
 
-      const shown = GENERIC_ERROR.test(text) ? quote(text, GENERIC_ERROR) : null;
+      // Signed in, but not on a results page yet? Some airlines (KLM) sign in away
+      // from the results — on a separate identity site — so there is no flight data
+      // to prove "ready". Run the connector's post-sign-in step once to load the
+      // results. Only when clearly signed in (and so also when the account was
+      // ALREADY signed in on opening): past the grace, no sign-in box, no code
+      // screen, and the page is not showing a signed-out header.
+      const runAfterSignIn = connector.afterSignIn;
+      if (
+        runAfterSignIn &&
+        !searchKicked &&
+        listener.payloads.length === 0 &&
+        Date.now() - startedAt > AFTER_SIGN_IN_GRACE_MS &&
+        !(await connector.signInBoxVisible(page)) &&
+        !(await connector.otpRequested(page, text)) &&
+        !(connector.signedOut ? await connector.signedOut(page) : false)
+      ) {
+        searchKicked = true;
+        await setState(accountId, "signing_in", "Loading your Miles search…");
+        await runAfterSignIn(page).catch((error: unknown) => {
+          console.error("Post-sign-in search could not start:", error);
+        });
+        await sleep(POLL_MS);
+        continue;
+      }
+
+      const shown = connector.genericErrorText(text);
       if (shown !== problem) {
         problem = shown;
         await setState(accountId, "signing_in", problem);
@@ -171,6 +200,7 @@ async function waitForPerson(accountId: string): Promise<void> {
   } finally {
     pendingCodes.delete(accountId);
     listener.stop();
+    releaseTab(accountId, page);
   }
 }
 
@@ -213,10 +243,10 @@ function markAutoSignIn(accountId: string): void {
 }
 
 /**
- * Signs an account in again by itself after United signs it out (in the
+ * Signs an account in again by itself after the airline signs it out (in the
  * background), but only when there is a saved sign-in, the account is not
  * banned, the whole computer is not blocked, and it was not tried in the last
- * few minutes (so a United block can never turn into a sign-in loop). Otherwise
+ * few minutes (so an airline block can never turn into a sign-in loop). Otherwise
  * it leaves the account for an admin to sign in by hand.
  */
 export async function maybeAutoSignIn(accountId: string): Promise<void> {
@@ -242,29 +272,31 @@ async function waitUntilReady(accountId: string, ms: number): Promise<boolean> {
 }
 
 /**
- * Called when a search finds no signed-in account. First it waits for any
- * sign-in already under way (the admin started one from the add-account pop-up,
- * or a search just signed an account back in), so the search does not give up
- * while a login is seconds from finishing. If none is running, it signs in, by
- * itself, the account that searched longest ago that has a saved sign-in and is
- * only waiting to be signed in, and waits a short while for it to be ready. The
- * search then uses it, so nobody has to press "Sign in" first.
+ * Called when a search of one airline finds no signed-in account of that
+ * airline. First it waits for any sign-in of the airline already under way (the
+ * admin started one from the add-account pop-up, or a search just signed an
+ * account back in), so the search does not give up while a login is seconds from
+ * finishing. If none is running, it signs in, by itself, the account of the
+ * airline that searched longest ago that has a saved sign-in and is only waiting
+ * to be signed in, and waits a short while for it to be ready. The search then
+ * uses it, so nobody has to press "Sign in" first.
  *
  * Nothing happens (and the search reports "no account" exactly as before) when
  * no sign-in is under way and no such account has a saved sign-in, the whole
- * computer is blocked, or the sign-in needs a person — a one-time code or
- * United's "Something went wrong". In that last case the account's window stays
+ * computer is blocked, or the sign-in needs a person — a one-time code or the
+ * airline's "Something went wrong". In that last case the account's window stays
  * open for a person to finish, and the next search picks it up once it is ready.
  */
-export async function autoSignInForSearch(): Promise<boolean> {
+export async function autoSignInForSearch(airlineCode: string): Promise<boolean> {
   if (machineBlock() !== null) return false;
 
-  // A sign-in may already be running (the admin started one, or a search just
-  // signed an account back in). Wait for it rather than giving up on the search,
-  // and never start a second one on top of it. "awaiting_code" counts too: it
-  // becomes ready the moment someone enters the code in the admin pop-up.
+  // A sign-in may already be running for this airline (the admin started one, or
+  // a search just signed an account back in). Wait for it rather than giving up
+  // on the search, and never start a second one on top of it. "awaiting_code"
+  // counts too: it becomes ready the moment someone enters the code.
   const signingIn = listAccounts().find(
     (account) =>
+      account.airlineCode === airlineCode &&
       hasLiveSearch(account.airlineCode) &&
       (account.state === "signing_in" || account.state === "awaiting_code"),
   );
@@ -273,6 +305,7 @@ export async function autoSignInForSearch(): Promise<boolean> {
   const candidates = listAccounts()
     .filter(
       (account) =>
+        account.airlineCode === airlineCode &&
         hasLiveSearch(account.airlineCode) &&
         account.state === "needs_sign_in" &&
         !inCooldown(account.id),
@@ -290,17 +323,17 @@ export async function autoSignInForSearch(): Promise<boolean> {
 }
 
 /**
- * Signs one account back in after a search found United had signed it out, and
- * waits for it to be ready, so the search can run again with a fresh session.
+ * Signs one account back in after a search found the airline had signed it out,
+ * and waits for it to be ready, so the search can run again with a fresh session.
  *
- * United drops an account's session on its own after a while, but the worker
- * only learns this when a search lands on United's sign-in box: by then its
+ * The airline drops an account's session on its own after a while, but the
+ * worker only learns this when a search lands on the sign-in box: by then its
  * state still says "ready". So the search signs the account straight back in
  * here (the sign-in itself proves the session is good again) and then retries.
  *
  * Unlike maybeAutoSignIn this ignores the cooldown — a search is actively
  * waiting for it — and the single retry in searchOnce is what stops a genuine
- * sign-out (United really blocking) from turning into a loop.
+ * sign-out (the airline really blocking) from turning into a loop.
  */
 export async function signInAgainForSearch(accountId: string): Promise<boolean> {
   const account = findAccount(accountId);

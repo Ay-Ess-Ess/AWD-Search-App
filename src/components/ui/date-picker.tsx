@@ -11,7 +11,7 @@
  * the full date for screen readers.
  */
 import { Popover as BasePopover } from "@base-ui/react/popover";
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type Ref, type RefObject } from "react";
 
 import {
   compactBoxClasses,
@@ -66,6 +66,14 @@ export interface DatePickerProps {
   "aria-invalid"?: true;
   /** The name of a picker without a visible label. The chosen day is added to it. */
   "aria-label"?: string;
+  /** Forwarded to the trigger button, so another field can move focus to this box. */
+  triggerRef?: Ref<HTMLButtonElement>;
+  /**
+   * When a day is picked, move focus here instead of back to this box — e.g. the
+   * return-date box after the outbound date is chosen. Closing without picking (a
+   * tap outside, Escape) still returns focus to this box.
+   */
+  advanceFocusRef?: RefObject<HTMLElement | null>;
 }
 
 /** Moves a day by a key press, or returns null when the key does nothing in the calendar. */
@@ -130,12 +138,17 @@ export function DatePicker({
   "aria-describedby": ariaDescribedBy,
   "aria-invalid": ariaInvalid,
   "aria-label": ariaLabel,
+  triggerRef,
+  advanceFocusRef,
 }: DatePickerProps) {
   const t = useT();
   const texts = t.ui.datePicker;
   const invalid = ariaInvalid === true;
 
   const [open, setOpen] = useState(false);
+  // True only between a day being picked and the calendar closing, so focus moves
+  // on to the next field for a pick but returns to this box for Escape or a tap away.
+  const pickedRef = useRef(false);
   // The day that has (or will get) keyboard focus in the calendar. It also
   // decides which month is shown. Null while the calendar is closed.
   const [focusDay, setFocusDay] = useState<IsoDate | null>(null);
@@ -161,6 +174,7 @@ export function DatePicker({
   }, [open, focusDay]);
 
   function choose(day: IsoDate) {
+    pickedRef.current = true;
     onValueChange(day);
     setOpen(false);
   }
@@ -193,6 +207,7 @@ export function DatePicker({
     <BasePopover.Root open={open} onOpenChange={handleOpenChange}>
       <BasePopover.Trigger
         id={id}
+        ref={triggerRef}
         disabled={disabled}
         aria-label={ariaLabel === undefined ? undefined : `${ariaLabel}: ${shownText}`}
         aria-describedby={ariaDescribedBy}
@@ -237,6 +252,18 @@ export function DatePicker({
             // Focus starts on the chosen day (or today), not on the month buttons.
             initialFocus={() =>
               gridRef.current?.querySelector<HTMLButtonElement>('[tabindex="0"]') ?? true
+            }
+            // After a day is picked, hand focus to the next field (e.g. the return
+            // date) instead of back to this box; any other close (Escape, a tap
+            // away) returns `true` to keep the default — focus back on this box.
+            finalFocus={
+              advanceFocusRef
+                ? () => {
+                    const picked = pickedRef.current;
+                    pickedRef.current = false;
+                    return picked ? (advanceFocusRef.current ?? true) : true;
+                  }
+                : undefined
             }
             className={cn(POPUP_PANEL_CLASSES, "w-[min(336px,calc(100vw-28px))] p-3")}
           >

@@ -1,0 +1,362 @@
+- dialog "Main menu":
+  - banner:
+    - link "Skip to main content":
+      - /url: "#main-content-sticky-spacer"
+    - link "KLM Royal Dutch Airlines Home":
+      - /url: /
+      - heading "KLM Royal Dutch Airlines Home" [level=1]:
+        - img "KLM Royal Dutch Airlines Home"
+    - button "Search"
+    - button "United States - English, Select country or region and language": United States - EN
+    - button "ALEXEI SUHARI"
+    - navigation "Main menu":
+      - list:
+        - listitem:
+          - link "Book":
+            - /url: /
+        - listitem:
+          - link "My Trip":
+            - /url: /trip
+        - listitem:
+          - link "Check-in":
+            - /url: /check-in
+        - listitem:
+          - button "Information"
+        - listitem:
+          - button "Flying Blue"
+  - main:
+    - tablist:
+      - tab "Book a flight" [selected]:
+        - paragraph: Book a flight
+    - tabpanel "Book a flight"
+    - search:
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - progressbar "loading"
+      - button:
+        - progressbar
+    - img "Amsterdam winter"
+    - heading "Winter in Amsterdam" [level=2]
+    - paragraph: Festive lights, cozy cafés, and a city that feels warm even on colder days. Discover Amsterdam in winter.
+    - link "Explore winter in Amsterdam":
+      - /url: https://promotions.klm.com/us_en
+    - heading "Destinations and deals" [level=2]
+    - tablist:
+      - tab "Flights" [selected]
+      - tab "Promo rewards"
+    - tabpanel "Flights":
+      - text: Discover our best
+      - combobox "Choose a travel class": Economy
+      - text: Class deals departing from
+      - combobox "Choose a departure location": New York, John F. Kennedy International Airport (JFK)
+      - list:
+        - listitem:
+          - link "Nairobi (Kenya) Promo fare Round trip From USD 835*":
+            - /url: /search?pax=1:0:0:0:0:0:0:0&cabinClass=ECONOMY&connections=JFK:A%3ENBO:C-NBO:C%3EJFK:A&bookingFlow=LEISURE
+          - button "View ticket conditions for this deal to Nairobi, Kenya."
+        - listitem:
+          - link "Amsterdam (Netherlands) Promo fare Round trip From USD 799*":
+            - /url: /search?pax=1:0:0:0:0:0:0:0&cabinClass=ECONOMY&connections=JFK:A%3EAMS:C-AMS:C%3EJFK:A&bookingFlow=LEISURE
+          - button "View ticket conditions for this deal to Amsterdam, Netherlands."
+        - listitem:
+          - link "Rome (Italy) Promo fare Round trip From USD 686*":
+            - /url: /search?pax=1:0:0:0:0:0:0:0&cabinClass=ECONOMY&connections=JFK:A%3EROM:C-ROM:C%3EJFK:A&bookingFlow=LEISURE
+          - button "View ticket conditions for this deal to Rome, Italy."
+        - listitem:
+          - link "Kilimanjaro (Tanzania) Promo fare Round trip From USD 1,204*":
+            - /url: /search?pax=1:0:0:0:0:0:0:0&cabinClass=ECONOMY&connections=JFK:A%3EJRO:C-JRO:C%3EJFK:A&bookingFlow=LEISURE
+          - button "View ticket conditions for this deal to Kilimanjaro, Tanzania."
+        - listitem:
+          - link "Mumbai Bombay (India) Promo fare Round trip From USD 817*":
+            - /url: /search?pax=1:0:0:0:0:0:0:0&cabinClass=ECONOMY&connections=JFK:A%3EBOM:C-BOM:C%3EJFK:A&bookingFlow=LEISURE
+          - button "View ticket conditions for this deal to Mumbai Bombay, India."
+        - listitem:
+          - link "Istanbul (Turkey) Promo fare Round trip From USD 773*":
+            - /url: /search?pax=1:0:0:0:0:0:0:0&cabinClass=ECONOMY&connections=JFK:A%3EIST:A-IST:A%3EJFK:A&bookingFlow=LEISURE
+          - button "View ticket conditions for this deal to Istanbul, Turkey."
+      - paragraph:
+        - text: "* The displayed prices are for one adult. All amounts are in USD. Taxes and surcharges are included. No booking fee is applicable. Prices shown may vary depending on fare availability."
+        - link "Additional baggage fees may apply":
+          - /url: https://www.klm.com/information/legal/fees-paid-options
+      - link "Explore all deals":
+        - /url: /deals
+    - heading "Stay up to date" [level=2]
+    - list:
+      - listitem:
+        - link "Image Experience Premium Comfort Enjoy more space and enhanced comfort in a dedicated cabin.":
+          - /url: https://www.klm.com/information/travel-class-extra-options/premium-comfort-class
+          - img "Image"
+          - text: Experience Premium Comfort
+          - paragraph: Enjoy more space and enhanced comfort in a dedicated cabin.
+      - listitem:
+        - link "Image Limited Time Online Offer Earn 70,000 Bonus Miles + 100 XP! Apply here. Offers vary elsewhere.":
+          - /url: https://secure.bankofamerica.com/apply-now-services/credit-cards/initialize-icai?requesttype=C&campaignid=4081475&productoffercode=CY
+          - img "Image"
+          - text: Limited Time Online Offer
+          - paragraph: Earn 70,000 Bonus Miles + 100 XP! Apply here. Offers vary elsewhere.
+      - listitem:
+        - link "Image Fly in World Business Class Get some well-deserved rest on a full-flat seat.":
+          - /url: https://www.klm.com/information/travel-class-extra-options/business-class
+          - img "Image"
+          - text: Fly in World Business Class
+          - paragraph: Get some well-deserved rest on a full-flat seat.
+      - listitem:
+        - link "Image Discover the best deals Browse our selection of deals at the most favorable fares.":
+          - /url: https://www.klm.com/deals
+          - img "Image"
+          - text: Discover the best deals
+          - paragraph: Browse our selection of deals at the most favorable fares.
+    - heading "Looking for more than a flight?" [level=2]
+    - list:
+      - listitem:
+        - link "Car rental":
+          - /url: https://klm-mobility.com/en?clientId=597145&uci=00000000-0000-0000-0000-000000000000
+          - img "Image"
+          - text: Rent a car
+          - paragraph: Enjoy exclusive benefits when you book a car with Hertz.
+      - listitem:
+        - link "Hotels":
+          - /url: https://www.booking.com/index.html?aid=356081&label=KLM-homepage&uci=00000000-0000-0000-0000-000000000000
+          - img "Image"
+          - text: Find the best hotel
+          - paragraph: Find your dream stay with Booking.com.
+      - listitem:
+        - link "Parking":
+          - /url: https://klm.free2move.com/en-IE/?utm_source=partenaire&utm_medium=klm&utm_campain=park&utm_content=websitehomepagepartnerpage&utm_terms=cta_services&uci=00000000-0000-0000-0000-000000000000
+          - img "Image"
+          - text: Parking and transport
+          - paragraph: Get to and from the airport and explore your destination freely.
+      - listitem:
+        - link "Mobile data":
+          - /url: https://klm.shop.kolet.com/?utm_source=klm&utm_medium=website&utm_campaign=partnerblock&uci=00000000-0000-0000-0000-000000000000
+          - img "Image"
+          - text: Avoid roaming fees
+          - paragraph: Choose a Kolet eSIM and enjoy 2 days of free mobile data.
+    - link "Discover more services via our partners":
+      - /url: https://www.klm.com/information/ticket-services/hotels-cars-activities
+      - text: Earn Miles with our partners
+    - heading "Where to next, Alexei?" [level=2]
+    - paragraph: Immerse yourself in travel ideas and plan your next trip.
+    - list:
+      - listitem:
+        - link "South Africa Johannesburg":
+          - /url: /travel-guide/destinations/africa/south-africa/johannesburg
+      - listitem:
+        - link "Denmark Copenhagen":
+          - /url: /travel-guide/destinations/europe/denmark/copenhagen
+      - listitem:
+        - link "Japan Tokyo":
+          - /url: /travel-guide/destinations/asia/japan/tokyo
+      - listitem:
+        - link "France Paris":
+          - /url: /travel-guide/destinations/europe/france/paris
+    - link "Explore our destinations":
+      - /url: /travel-guide/destinations
+    - heading "Looking for special deals?" [level=2]
+    - paragraph: Sign up here to receive personalised offers and travel inspiration right in your inbox.
+    - link "Sign up now for our newsletter":
+      - /url: /subscription/subscribe
+      - text: Sign up now
+  - contentinfo:
+    - heading "Customer service" [level=2]
+    - list:
+      - listitem:
+        - link "All contact options":
+          - /url: /contact
+      - listitem:
+        - link "Refund":
+          - /url: /contact/topic/refund-compensation/subtopic/refund
+      - listitem:
+        - link "Claims":
+          - /url: /contact/topic/refund-compensation/subtopic/complaint
+      - listitem:
+        - link "Passengers with disabilities":
+          - /url: /information/assistance-health
+      - listitem:
+        - link "Request an invoice":
+          - /url: /contact/topic/trip-checkin/subtopic/invoice
+      - listitem:
+        - link "Booking fees - Service fees":
+          - /url: /information/ticket-services/ticket-prices
+    - heading "About KLM" [level=2]
+    - list:
+      - listitem:
+        - link "Corporate":
+          - /url: /information/corporate
+      - listitem:
+        - link "Newsroom":
+          - /url: https://news.klm.com/
+      - listitem:
+        - link "Sustainability":
+          - /url: /information/sustainability
+      - listitem:
+        - link "Careers":
+          - /url: https://careers.klm.com/
+      - listitem:
+        - link "Partners":
+          - /url: /information/ticket-services/partner-airlines
+      - listitem:
+        - link "Affiliate":
+          - /url: /information/corporate/affiliate
+    - heading "Deals" [level=2]
+    - list:
+      - listitem:
+        - link "All deals":
+          - /url: /deals
+      - listitem:
+        - link "Flying Blue discounts":
+          - /url: https://www.flyingblue.com/en/earn?country=US
+      - listitem:
+        - link "Air France KLM Visa Signature®":
+          - /url: https://secure.bankofamerica.com/apply-now-services/credit-cards/initialize-icai?requesttype=C&campaignid=4081478&productoffercode=JG
+    - heading "More KLM" [level=2]
+    - list:
+      - listitem:
+        - link "Newsletter":
+          - /url: /information/updates/newsletter
+      - listitem:
+        - link "Why choose KLM":
+          - /url: /information/ticket-services/benefits-klm
+      - listitem:
+        - link "KLM Delft Blue houses":
+          - /url: /information/travel-class-extra-options/houses
+    - heading "Download the app" [level=2]
+    - link "Download on the App Store":
+      - /url: https://app.klm.com/PpZU/l9k7qs2w
+      - img "Download on the App Store"
+    - link "Get it on Google play":
+      - /url: https://app.klm.com/PpZU/l9k7qs2w
+      - img "Get it on Google play"
+    - heading "Related websites" [level=2]
+    - list:
+      - listitem:
+        - link "airfrance.com":
+          - /url: https://www.airfrance.com
+      - listitem:
+        - link "airfranceklm.com":
+          - /url: https://www.airfranceklm.com/en
+      - listitem:
+        - link "skyteam.com":
+          - /url: https://www.skyteam.com
+      - listitem:
+        - link "flyingblue.com":
+          - /url: https://www.flyingblue.com/en/home
+    - heading "Travel guides" [level=2]
+    - list:
+      - listitem:
+        - link "Europe":
+          - /url: /travel-guide/destinations?regions=EUR
+      - listitem:
+        - link "South Africa":
+          - /url: /travel-guide/destinations?regions=AFRICA
+      - listitem:
+        - link "Middle East":
+          - /url: /travel-guide/destinations?regions=MIDDLE_EAST
+      - listitem:
+        - link "Beach Destinations":
+          - /url: /travel-guide/destinations?themes=BEACH
+      - listitem:
+        - link "Ski Holidays":
+          - /url: /travel-guide/destinations?themes=MOUNTAIN
+      - listitem:
+        - link "Budget Travel":
+          - /url: /travel-guide/destinations?budget=1000
+      - listitem:
+        - link "More Travel Guides":
+          - /url: /travel-guide/destinations
+    - heading "Top destinations" [level=2]
+    - list:
+      - listitem:
+        - link "Amsterdam":
+          - /url: https://www.klm.com/en-us/flights-to-amsterdam
+      - listitem:
+        - link "Mumbai":
+          - /url: https://www.klm.com/en-us/flights-to-mumbai
+      - listitem:
+        - link "Athens":
+          - /url: https://www.klm.com/en-us/flights-to-athens
+      - listitem:
+        - link "Nairobi":
+          - /url: https://www.klm.com/en-us/flights-to-nairobi
+      - listitem:
+        - link "Barcelona":
+          - /url: https://www.klm.com/en-us/flights-to-barcelona
+      - listitem:
+        - link "Budapest":
+          - /url: https://www.klm.com/en-us/flights-to-budapest
+      - listitem:
+        - link "More Flights":
+          - /url: https://www.klm.com/en-us/flights
+    - heading "Popular countries" [level=2]
+    - list:
+      - listitem:
+        - link "Netherlands":
+          - /url: https://www.klm.com/en-us/flights-to-netherlands
+      - listitem:
+        - link "France":
+          - /url: https://www.klm.com/en-us/flights-to-france
+      - listitem:
+        - link "Italy":
+          - /url: https://www.klm.com/en-us/flights-to-italy
+      - listitem:
+        - link "Spain":
+          - /url: https://www.klm.com/en-us/flights-to-spain
+      - listitem:
+        - link "Kenya":
+          - /url: https://www.klm.com/en-us/flights-to-kenya
+      - listitem:
+        - link "Turkey":
+          - /url: https://www.klm.com/en-us/flights-to-turkey
+      - listitem:
+        - link "More Destinations":
+          - /url: https://www.klm.com/en-us/flights
+    - heading "Trending routes" [level=2]
+    - list:
+      - listitem:
+        - link "New York to Amsterdam":
+          - /url: https://www.klm.com/en-us/flights-from-new-york-to-amsterdam
+      - listitem:
+        - link "Los Angeles to New Delhi":
+          - /url: https://www.klm.com/en-us/flights-from-los-angeles-to-new-delhi
+      - listitem:
+        - link "San Francisco to Lyon":
+          - /url: https://www.klm.com/en-us/flights-from-san-francisco-to-lyon
+      - listitem:
+        - link "Chicago to Rome":
+          - /url: https://www.klm.com/en-us/flights-from-chicago-to-rome
+      - listitem:
+        - link "Washington, D.C. to Madrid":
+          - /url: https://www.klm.com/en-us/flights-from-washington-to-madrid
+      - listitem:
+        - link "Houston to Abu Dhabi":
+          - /url: https://www.klm.com/en-us/flights-from-houston-to-abu-dhabi
+      - listitem:
+        - link "More popular flights":
+          - /url: https://www.klm.com/en-us/flights
+    - list:
+      - listitem:
+        - link "Legal information":
+          - /url: /information/legal
+      - listitem:
+        - link "Fees and paid options":
+          - /url: /information/legal/fees-paid-options
+      - listitem:
+        - link "Privacy statement":
+          - /url: /information/legal/privacy-policy
+      - listitem:
+        - link "Accessibility statement":
+          - /url: /information/legal/accessibility
+      - listitem:
+        - link "Request assistance":
+          - /url: /information/assistance-health
+      - listitem:
+        - link "© 2026 KLM":
+          - /url: /information/legal/copyright
+      - listitem:
+        - button "Cookie settings"
+- iframe

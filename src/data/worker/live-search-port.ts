@@ -88,10 +88,9 @@ export function createWorkerLiveSearchPort(authorize: Authorize): LiveSearchPort
   }
 
   return {
-    async searchLeg(airlineId: Id, leg: LegQuery): Promise<AwardSearchResult> {
-      void airlineId; // The worker searches United only, for now.
+    async searchLeg(airlineCode: string, leg: LegQuery): Promise<AwardSearchResult> {
       await authorize("workspace.use");
-      const answer = await callWorker("POST", "search", SEARCH_TIMEOUT_MS, { leg });
+      const answer = await callWorker("POST", "search", SEARCH_TIMEOUT_MS, { airlineCode, leg });
       if (answer === null || answer.status !== 200) return offline();
       return answer.body as AwardSearchResult;
     },
@@ -127,6 +126,20 @@ export function createWorkerLiveSearchPort(authorize: Authorize): LiveSearchPort
       await authorize("accounts.manage");
       requireSuccess(
         await callWorker("POST", "settings", ACTION_TIMEOUT_MS, { idleMinutes: minutes }),
+      );
+    },
+
+    async setMaxConcurrentSearches(max: number): Promise<void> {
+      await authorize("accounts.manage");
+      requireSuccess(
+        await callWorker("POST", "settings", ACTION_TIMEOUT_MS, { maxConcurrentSearches: max }),
+      );
+    },
+
+    async setMaxSearchesPerAccount(max: number): Promise<void> {
+      await authorize("accounts.manage");
+      requireSuccess(
+        await callWorker("POST", "settings", ACTION_TIMEOUT_MS, { maxSearchesPerAccount: max }),
       );
     },
   };

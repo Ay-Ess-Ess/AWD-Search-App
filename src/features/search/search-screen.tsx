@@ -16,11 +16,12 @@
  */
 import { useReducer, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { toIsoDate } from "@/core/format";
+import { formatTripRoute, toIsoDate } from "@/core/format";
 import { sameTrip } from "@/core/trips";
 import type { Airline, Search, SearchQuery } from "@/core/types";
 import { AccountsAlert } from "@/features/admin/dashboard/accounts-alert";
-import { useT } from "@/i18n";
+import { tripCabinsText, tripDatesText } from "@/features/shared/trip-text";
+import { plural, useT } from "@/i18n";
 import { useNow } from "@/lib/use-now";
 import { AirlineButtons } from "./airline-buttons";
 import { focusFirstField, focusFirstInvalidField } from "./focus-trip-form";
@@ -90,10 +91,10 @@ export function SearchScreen() {
     stepsRef.current?.scrollIntoView({ block: "nearest" });
   }
 
-  function startLiveSearch(airline: Airline, query: SearchQuery) {
+  function startLiveSearch(airlines: Airline[], query: SearchQuery) {
     // The new-tab steps belong to the other way of searching.
     setLaunch(null);
-    flushSync(() => live.start(airline, query));
+    flushSync(() => live.start(airlines, query));
     resultsRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
@@ -106,7 +107,7 @@ export function SearchScreen() {
     flushSync(() =>
       dispatch({ type: "filled", values: tripFromSearch(search, airports.data ?? []) }),
     );
-    startLiveSearch(searchable.airline, query);
+    startLiveSearch([searchable.airline], query);
   }
 
   function markLegOpened(legIndex: number) {
@@ -154,14 +155,36 @@ export function SearchScreen() {
         }
       />
 
-      {live.trip !== null ? (
-        <LiveResults
-          key={live.trip.id}
-          trip={live.trip}
-          now={now}
-          onRetryLeg={live.retryLeg}
-          sectionRef={resultsRef}
-        />
+      {live.trips.length > 0 ? (
+        <section
+          ref={resultsRef}
+          aria-labelledby="live-results-heading"
+          className="mt-[clamp(28px,4vw,40px)] scroll-mt-20"
+        >
+          <h2 id="live-results-heading" className="section-title mb-2.5">
+            {t.search.results.heading}
+          </h2>
+          <div className="font-mono text-[clamp(26px,4.6vw,42px)] leading-[1.1] font-bold tracking-[-0.04em]">
+            {formatTripRoute(live.trips[0].query)}
+          </div>
+          <div className="mt-[7px] text-fg-muted">
+            {[
+              tripDatesText(live.trips[0].query, t),
+              tripCabinsText(live.trips[0].query, t),
+              plural(live.trips[0].query.passengers, t.search.recent.passengers),
+            ].join(" · ")}
+          </div>
+          <div className="mt-6 flex flex-col gap-9">
+            {live.trips.map((trip) => (
+              <LiveResults
+                key={trip.id}
+                trip={trip}
+                now={now}
+                onRetryLeg={(index) => live.retryLeg(trip.id, index)}
+              />
+            ))}
+          </div>
+        </section>
       ) : null}
 
       <RecentSearches

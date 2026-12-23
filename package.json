@@ -18,7 +18,11 @@
     "check": "npm run lint && npm run typecheck && npm run test",
     "db:migrate": "tsx scripts/db-migrate.ts",
     "owner:create": "tsx scripts/create-owner.ts",
-    "united:read": "tsx scripts/united-read.ts"
+    "united:read": "tsx scripts/united-read.ts",
+    "qatar:read": "tsx scripts/qatar-read.ts",
+    "aircanada:capture": "tsx scripts/aircanada-capture.ts",
+    "klm:capture": "tsx scripts/klm-capture.ts",
+    "klm:read": "tsx scripts/klm-read.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

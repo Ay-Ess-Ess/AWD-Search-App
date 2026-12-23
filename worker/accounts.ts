@@ -9,7 +9,14 @@ import type {
   BanReason,
   MachineBlock,
 } from "../src/core/award-search";
-import { canSearchWith, hasLiveSearch } from "../src/core/award-search";
+import {
+  canSearchWith,
+  hasLiveSearch,
+  MAX_CONCURRENT_SEARCHES,
+  MAX_SEARCHES_PER_ACCOUNT,
+  MIN_CONCURRENT_SEARCHES,
+  MIN_SEARCHES_PER_ACCOUNT,
+} from "../src/core/award-search";
 import { changeState, profileDir, readState, type StoredAccount } from "./store";
 
 /** The airline an account is for when none was saved (accounts predate the choice). */
@@ -156,13 +163,40 @@ export function resetInterruptedSignIns(): Promise<void> {
   });
 }
 
-/** The usable account that searched longest ago, or null when there is none. */
-export function pickAccount(): AwardAccount | null {
+/** True when the account is ready to search for the airline it belongs to. */
+function readyFor(account: AwardAccount, airlineCode: string): boolean {
+  return (
+    account.airlineCode === airlineCode &&
+    hasLiveSearch(account.airlineCode) &&
+    canSearchWith(account)
+  );
+}
+
+/**
+ * The usable account of one airline that searched longest ago, or null when the
+ * airline has none ready. One worker runs every airline, so a search is always
+ * scoped to its own airline's accounts. `busy` is the set of accounts already
+ * running a search right now; they are skipped so two searches never land on the
+ * same window, which lets a second account take a concurrent search.
+ */
+export function pickAccount(
+  airlineCode: string,
+  busy?: ReadonlySet<string>,
+): AwardAccount | null {
   const usable = listAccounts().filter(
-    (account) => hasLiveSearch(account.airlineCode) && canSearchWith(account),
+    (account) => readyFor(account, airlineCode) && !(busy?.has(account.id) ?? false),
   );
   usable.sort((a, b) => (a.lastSearchAt ?? "").localeCompare(b.lastSearchAt ?? ""));
   return usable[0] ?? null;
+}
+
+/**
+ * How many accounts of the airline are signed in and ready (busy or not). A
+ * search waits for a busy one to free up only while this is above zero; when it
+ * is zero there is nothing to wait for and the search reports "no account".
+ */
+export function readyCount(airlineCode: string): number {
+  return listAccounts().filter((account) => readyFor(account, airlineCode)).length;
 }
 
 export function machineBlock(): MachineBlock | null {
@@ -188,5 +222,32 @@ export function idleMs(): number {
 export function setIdleMinutes(minutes: number): Promise<void> {
   return changeState((draft) => {
     draft.idleMinutes = minutes;
+  });
+}
+
+/** How many account windows may run a search at the same time (admin-set). */
+export function maxConcurrentSearches(): number {
+  return readState().maxConcurrentSearches;
+}
+
+export function setMaxConcurrentSearches(max: number): Promise<void> {
+  const clamped = Math.min(MAX_CONCURRENT_SEARCHES, Math.max(MIN_CONCURRENT_SEARCHES, Math.trunc(max)));
+  return changeState((draft) => {
+    draft.maxConcurrentSearches = clamped;
+  });
+}
+
+/** How many searches one account may run at once, each in its own tab (admin-set). */
+export function maxSearchesPerAccount(): number {
+  return readState().maxSearchesPerAccount;
+}
+
+export function setMaxSearchesPerAccount(max: number): Promise<void> {
+  const clamped = Math.min(
+    MAX_SEARCHES_PER_ACCOUNT,
+    Math.max(MIN_SEARCHES_PER_ACCOUNT, Math.trunc(max)),
+  );
+  return changeState((draft) => {
+    draft.maxSearchesPerAccount = clamped;
   });
 }

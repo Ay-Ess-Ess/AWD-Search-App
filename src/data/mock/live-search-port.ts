@@ -5,6 +5,8 @@
  */
 import {
   canSearchWith,
+  DEFAULT_CONCURRENT_SEARCHES,
+  DEFAULT_SEARCHES_PER_ACCOUNT,
   hasLiveSearch,
   type AwardAccount,
   type AwardSearchResult,
@@ -17,7 +19,12 @@ import type { MockStore } from "./store";
 
 const DEMO_IDLE_MINUTES = 60;
 const MS_PER_MINUTE = 60_000;
-const DEMO_LABELS = ["Demo account 1", "Demo account 2"];
+/** The demo's ready accounts: a couple per airline with live search. */
+const DEMO_ACCOUNTS: readonly { id: Id; label: string; airlineCode: string }[] = [
+  { id: "demo-account-united-1", label: "Demo United 1", airlineCode: "united" },
+  { id: "demo-account-united-2", label: "Demo United 2", airlineCode: "united" },
+  { id: "demo-account-qatar-1", label: "Demo Qatar 1", airlineCode: "qatar" },
+];
 
 /** When a window used at `now` would close, given the idle delay in minutes. */
 function idleEnd(now: Date, minutes: number): string {
@@ -71,12 +78,16 @@ export function createLiveSearchPort(
   let accounts: AwardAccount[] | null = null;
   // The window-close delay, in minutes; an admin can change it (demo only).
   let idleMinutes = DEMO_IDLE_MINUTES;
+  // How many windows may search at once; an admin can change it (demo only).
+  let maxConcurrentSearches = DEFAULT_CONCURRENT_SEARCHES;
+  // How many searches one account may run at once (each in its own tab); demo only.
+  let maxSearchesPerAccount = DEFAULT_SEARCHES_PER_ACCOUNT;
   // Saved sign-ins, account id → email (the demo keeps no real password).
   const credentials = new Map<Id, string>();
 
   function accountsAt(now: Date): AwardAccount[] {
-    accounts ??= DEMO_LABELS.map((label, index) =>
-      newAccount(`demo-account-${index + 1}`, label, now, true, "united", idleMinutes),
+    accounts ??= DEMO_ACCOUNTS.map((seed) =>
+      newAccount(seed.id, seed.label, now, true, seed.airlineCode, idleMinutes),
     );
     return accounts;
   }
@@ -92,9 +103,9 @@ export function createLiveSearchPort(
   }
 
   return {
-    async searchLeg(airlineId: Id, leg: LegQuery): Promise<AwardSearchResult> {
+    async searchLeg(airlineCode: string, leg: LegQuery): Promise<AwardSearchResult> {
       const prepared = await store.read("workspace.use", (call) => {
-        const airline = call.state.airlines.find((candidate) => candidate.id === airlineId);
+        const airline = call.state.airlines.find((candidate) => candidate.code === airlineCode);
         if (airline === undefined || !airline.enabled) throw new AppError("not_found");
         // Not the accounts themselves: the store hands back copies of what this returns.
         return { airline, user: call.user, now: call.now };
@@ -102,8 +113,9 @@ export function createLiveSearchPort(
       await wait(options.searchDelayMs);
       if (!hasLiveSearch(prepared.airline.code)) return noAccount();
 
+      // One worker runs every airline, so a search only uses this airline's accounts.
       const usable = accountsAt(prepared.now)
-        .filter((account) => canSearchWith(account))
+        .filter((account) => account.airlineCode === prepared.airline.code && canSearchWith(account))
         .sort((a, b) => (a.lastSearchAt ?? "").localeCompare(b.lastSearchAt ?? ""));
       const account = usable[0];
       if (account === undefined) return noAccount();
@@ -118,7 +130,7 @@ export function createLiveSearchPort(
       const search: Search = {
         id: `${leg.origin}-${leg.destination}-${leg.date}-${leg.cabin}`,
         userId: prepared.user.id,
-        airlineId,
+        airlineId: prepared.airline.id,
         createdAt: searchedAt,
         tripType: "one_way",
         legs: [
@@ -142,6 +154,8 @@ export function createLiveSearchPort(
           accounts: structuredClone(accountsAt(call.now)).map(withCredentialEmail),
           machineBlock: null,
           idleMinutes,
+          maxConcurrentSearches,
+          maxSearchesPerAccount,
         },
       })),
 
@@ -222,6 +236,16 @@ export function createLiveSearchPort(
     setIdleMinutes: (minutes: number) =>
       store.read("accounts.manage", () => {
         idleMinutes = minutes;
+      }),
+
+    setMaxConcurrentSearches: (max: number) =>
+      store.read("accounts.manage", () => {
+        maxConcurrentSearches = max;
+      }),
+
+    setMaxSearchesPerAccount: (max: number) =>
+      store.read("accounts.manage", () => {
+        maxSearchesPerAccount = max;
       }),
   };
 }

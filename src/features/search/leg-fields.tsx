@@ -6,7 +6,7 @@
  * four boxes (From, To, Date, Cabin). On the return flight of a round trip
  * the two airport boxes are not editable: they follow the outbound flight.
  */
-import { useId, type Dispatch } from "react";
+import { useId, type Dispatch, type RefObject } from "react";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Dropdown } from "@/components/ui/dropdown";
 import {
@@ -60,6 +60,10 @@ export interface LegFieldsProps {
   airports: readonly Airport[];
   airportsLoading: boolean;
   dispatch: Dispatch<TripFormAction>;
+  /** Forwarded to this flight's date box, so another flight can focus it. */
+  dateTriggerRef?: RefObject<HTMLButtonElement | null>;
+  /** When this flight's date is picked, move focus here (e.g. the return date box). */
+  dateAdvanceRef?: RefObject<HTMLElement | null>;
 }
 
 export function LegFields({
@@ -74,6 +78,8 @@ export function LegFields({
   airports,
   airportsLoading,
   dispatch,
+  dateTriggerRef,
+  dateAdvanceRef,
 }: LegFieldsProps) {
   const t = useT();
   const titleId = useId();
@@ -167,6 +173,8 @@ export function LegFields({
         )}
         <DatePicker
           id={dateId}
+          triggerRef={dateTriggerRef}
+          advanceFocusRef={dateAdvanceRef}
           appearance="field"
           label={t.search.form.date}
           placeholder={t.search.form.datePlaceholder}

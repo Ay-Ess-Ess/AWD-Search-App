@@ -8,6 +8,10 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AwardAccount, MachineBlock } from "../src/core/award-search";
+import {
+  DEFAULT_CONCURRENT_SEARCHES,
+  DEFAULT_SEARCHES_PER_ACCOUNT,
+} from "../src/core/award-search";
 import { WORKER_CONFIG } from "./config";
 
 /** An account as saved: the daily count is kept with the day it belongs to. */
@@ -18,11 +22,15 @@ export interface StoredAccount
 }
 
 interface StoredState {
-  version: 4;
+  version: 6;
   accounts: StoredAccount[];
   machineBlock: MachineBlock | null;
   /** How long a window stays open without a search before it closes, in minutes. */
   idleMinutes: number;
+  /** How many account windows may run a search at the same time. */
+  maxConcurrentSearches: number;
+  /** How many searches one account may run at once, each in its own tab. */
+  maxSearchesPerAccount: number;
 }
 
 const STATE_FILE = join(WORKER_CONFIG.dataDir, "state.json");
@@ -31,10 +39,12 @@ const STATE_FILE = join(WORKER_CONFIG.dataDir, "state.json");
 const DEFAULT_IDLE_MINUTES = WORKER_CONFIG.defaultIdleMinutes;
 
 let state: StoredState = {
-  version: 4,
+  version: 6,
   accounts: [],
   machineBlock: null,
   idleMinutes: DEFAULT_IDLE_MINUTES,
+  maxConcurrentSearches: DEFAULT_CONCURRENT_SEARCHES,
+  maxSearchesPerAccount: DEFAULT_SEARCHES_PER_ACCOUNT,
 };
 let writing: Promise<void> = Promise.resolve();
 
@@ -42,15 +52,18 @@ let writing: Promise<void> = Promise.resolve();
  * Older versions stored a member number and password (version 2) or had no
  * messages (version 1); both become accounts a person signs in to by hand, and
  * any saved password is dropped. Version 3 had no stored idle delay, so it gets
- * the default. Anything newer than we know is refused.
+ * the default. Version 4 had no stored window cap, and version 5 no stored
+ * per-account cap, so each gets its default. Anything newer than we know is refused.
  */
 function upgrade(saved: {
   version: number;
   accounts: unknown[];
   machineBlock?: MachineBlock | null;
   idleMinutes?: unknown;
+  maxConcurrentSearches?: unknown;
+  maxSearchesPerAccount?: unknown;
 }): StoredState | null {
-  if (![1, 2, 3, 4].includes(saved.version)) return null;
+  if (![1, 2, 3, 4, 5, 6].includes(saved.version)) return null;
   const accounts =
     saved.version === 1 || saved.version === 2
       ? (saved.accounts as Array<Record<string, unknown>>).map((old) => {
@@ -68,7 +81,22 @@ function upgrade(saved: {
     typeof saved.idleMinutes === "number" && saved.idleMinutes > 0
       ? saved.idleMinutes
       : DEFAULT_IDLE_MINUTES;
-  return { version: 4, accounts, machineBlock: saved.machineBlock ?? null, idleMinutes };
+  const maxConcurrentSearches =
+    typeof saved.maxConcurrentSearches === "number" && saved.maxConcurrentSearches > 0
+      ? saved.maxConcurrentSearches
+      : DEFAULT_CONCURRENT_SEARCHES;
+  const maxSearchesPerAccount =
+    typeof saved.maxSearchesPerAccount === "number" && saved.maxSearchesPerAccount > 0
+      ? saved.maxSearchesPerAccount
+      : DEFAULT_SEARCHES_PER_ACCOUNT;
+  return {
+    version: 6,
+    accounts,
+    machineBlock: saved.machineBlock ?? null,
+    idleMinutes,
+    maxConcurrentSearches,
+    maxSearchesPerAccount,
+  };
 }
 
 export async function loadStore(): Promise<void> {
@@ -82,7 +110,7 @@ export async function loadStore(): Promise<void> {
     if (upgraded) {
       state = upgraded;
       // Saves the upgrade at once, so an old saved password leaves the disk now.
-      if (saved.version !== 4) await changeState(() => undefined);
+      if (saved.version !== 6) await changeState(() => undefined);
     }
   } catch {
     // First start: nothing saved yet.

@@ -20,4 +20,10 @@ export interface AirlineSite {
    * `legQueries` in `src/core/trips.ts`).
    */
   buildSearchUrl(query: LegQuery): string;
+  /**
+   * How many digits the airline's one-time sign-in code has, when it sends one:
+   * United's is 6, Qatar's is 5. Left out means 6 (see `otpLengthFor`). The
+   * admin code box shows exactly this many boxes.
+   */
+  otpLength?: number;
 }
